@@ -173,13 +173,13 @@ label small{font-weight:700;opacity:.65}
 const KEY = "pinatas.v1";
 const COLORES = ["#e6007e","#ff8a00","#ffd400","#00b894","#2f6bff","#7c3aed"];
 const TEXTO_OSCURO = {"#ffd400":true};
-const EMOJIS = ["🧻","📦","🧴","🎀","✂️","🍬","🎈","⭐","🖍️","📎","🧵","🪄"];
+const EMOJIS = ["✂️","📦","🧴","🎀","🎊","🍬","🎈","⭐","🖍️","📎","🧵","🪄"];
 const UNIDADES = {
   pieza:{step:1}, pliego:{step:1}, hoja:{step:1}, rollo:{step:0.25}, bolsa:{step:1},
   metro:{step:0.5}, cm:{step:10}, ml:{step:10}, litro:{step:0.1}, gramo:{step:10}, kilo:{step:0.1}
 };
 const EJEMPLOS = [
-  {name:"Papel crepé",unit:"pliego",emoji:"🧻"},
+  {name:"Papel crepé",unit:"pliego",emoji:"✂️"},
   {name:"Cartón",unit:"pieza",emoji:"📦"},
   {name:"Pegamento blanco",unit:"ml",emoji:"🧴",step:10,pack:1000},
   {name:"Listón",unit:"metro",emoji:"🎀",step:0.5},
@@ -189,7 +189,12 @@ const EJEMPLOS = [
 
 let S = cargar();
 function cargar(){
-  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && d.materials && d.projects) return d; }catch(e){}
+  try{ const d = JSON.parse(localStorage.getItem(KEY));
+    if(d && d.materials && d.projects){
+      // El rollo de papel (🧻) ya no se usa: se cambia por tijeras en lo guardado.
+      d.materials.forEach(m=>{ if(m.emoji==="🧻") m.emoji="✂️"; });
+      d.projects.forEach(p=>p.entries.forEach(e=>{ if(e.emoji==="🧻") e.emoji="✂️"; }));
+      return d; } }catch(e){}
   return {v:1, materials:[], projects:[]};
 }
 function guardar(){
@@ -225,7 +230,7 @@ function render(){
 }
 function navegacion(){
   const b=(k,i,t)=>`<button data-ir="${k}" data-a="nav"><span class="i">${i}</span>${t}</button>`;
-  return `<nav>${b("proyectos","🎉","Piñatas")}${b("materiales","🧻","Materiales")}${b("respaldo","💾","Respaldo")}</nav>`;
+  return `<nav>${b("proyectos","🎉","Piñatas")}${b("materiales","✂️","Materiales")}${b("respaldo","📦","Respaldo")}</nav>`;
 }
 function encabezado(titulo,sub,atras){
   return `<header class="top"><div class="fila">${atras?`<button class="atras" data-a="atras" aria-label="Volver">‹</button>`:""}
@@ -269,7 +274,7 @@ function vistaProyecto(){
     <button class="caja" data-a="precio" style="text-align:left"><div class="t">${gan===null?"Precio de venta":"Ganancia"}</div>
     <div class="v ${gan===null?"":(gan>=0?"pos":"neg")}">${gan===null?"Poner ＋":dinero(gan)}</div></button></div>`;
   if(!S.materials.length){
-    h += `<div class="vacio"><div class="gran">🧻</div><h2>Aún no hay materiales</h2><p>Agrega los materiales con su precio para poder registrarlos aquí.</p><button class="btn" data-a="ir-mat">Agregar materiales</button></div>`;
+    h += `<div class="vacio"><div class="gran">✂️</div><h2>Aún no hay materiales</h2><p>Agrega los materiales con su precio para poder registrarlos aquí.</p><button class="btn" data-a="ir-mat">Agregar materiales</button></div>`;
   } else {
     h += `<div class="rejilla">${S.materials.map((m,i)=>tile(p,m,i,cerrado)).join("")}</div>`;
   }
@@ -306,7 +311,7 @@ function vistaMateriales(){
   let h = encabezado("Materiales","Con su precio por unidad");
   h += "<main>";
   if(!S.materials.length){
-    h += `<div class="vacio"><div class="gran">🧻</div><h2>Tu catálogo está vacío</h2>
+    h += `<div class="vacio"><div class="gran">✂️</div><h2>Tu catálogo está vacío</h2>
       <p>Agrega lo que usas en las piñatas. Puedes empezar con una lista típica y ponerle tus precios.</p>
       <div style="display:grid;gap:10px"><button class="btn" data-a="nuevo-mat">Agregar un material</button>
       <button class="btn sec" data-a="ejemplos">Cargar lista típica</button></div></div>`;
@@ -327,7 +332,7 @@ function vistaRespaldo(){
   let h = encabezado("Respaldo","Tus datos viven en este teléfono");
   h += `<main><div class="vacio" style="text-align:left"><h2 style="margin-top:0">Guarda una copia</h2>
     <p style="margin:0 0 14px;max-width:none">Si cambias de teléfono o se borra la app, se pierden los datos. Guarda una copia de vez en cuando (en Archivos o mándatela por WhatsApp).</p>
-    <button class="btn ancho" data-a="exportar">💾 Guardar copia</button></div>
+    <button class="btn ancho" data-a="exportar">📦 Guardar copia</button></div>
     <div class="vacio" style="text-align:left;margin-top:14px"><h2 style="margin-top:0">Recuperar una copia</h2>
     <p style="margin:0 0 14px;max-width:none">Reemplaza todo lo que hay ahora por lo que tenga el archivo.</p>
     <button class="btn sec ancho" data-a="importar">📂 Abrir copia</button>
