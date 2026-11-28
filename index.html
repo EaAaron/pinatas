@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#e6007e">
+<meta name="theme-color" content="#6d28d9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +14,7 @@
 <title>Control de piñatas</title>
 <style>
 :root{
-  --magenta:#e6007e; --naranja:#ff8a00; --amarillo:#ffd400; --verde:#00b894;
+  --principal:#6d28d9; --magenta:#e6007e; --naranja:#ff8a00; --amarillo:#ffd400; --verde:#00b894;
   --azul:#2f6bff; --morado:#7c3aed; --tinta:#2a1745; --papel:#f6f1ff; --blanco:#fff;
   --sombra:0 3px 0 rgba(42,23,69,.18);
   --fuente:ui-rounded,"SF Pro Rounded","Avenir Next Rounded","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -39,7 +39,7 @@ input,select{font-family:inherit;font-size:16px;color:var(--tinta)}
 
 /* Encabezado: papel crepé con flecos */
 .top{
-  position:sticky;top:0;z-index:20;background:var(--magenta);color:#fff;
+  position:sticky;top:0;z-index:20;background:var(--principal);color:#fff;
   padding:calc(env(safe-area-inset-top) + 10px) 16px 6px;
 }
 .top h1{margin:0;font-size:24px;font-weight:900;letter-spacing:-.3px;line-height:1.15}
@@ -50,7 +50,7 @@ input,select{font-family:inherit;font-size:16px;color:var(--tinta)}
 .top h1,.top .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flecos{
   position:absolute;left:0;right:0;top:100%;height:20px;pointer-events:none;
-  background:linear-gradient(90deg,var(--magenta) 0 16.6%,var(--naranja) 0 33.3%,var(--amarillo) 0 50%,var(--verde) 0 66.6%,var(--azul) 0 83.3%,var(--morado) 0);
+  background:linear-gradient(90deg,var(--principal) 0 16.6%,var(--naranja) 0 33.3%,var(--amarillo) 0 50%,var(--verde) 0 66.6%,var(--azul) 0 83.3%,var(--magenta) 0);
   background-size:120px 100%;
   -webkit-mask:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px),linear-gradient(#000,transparent);
   -webkit-mask-composite:source-in;mask-composite:intersect;
@@ -65,7 +65,7 @@ main{flex:1;padding:30px 14px calc(96px + env(safe-area-inset-bottom))}
 .vacio p{margin:0 auto 16px;max-width:30ch;font-weight:600;opacity:.8;line-height:1.4}
 
 /* Botones */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:18px;font-weight:900;font-size:17px;background:var(--magenta);color:#fff;box-shadow:var(--sombra)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:18px;font-weight:900;font-size:17px;background:var(--principal);color:#fff;box-shadow:var(--sombra)}
 .btn:active{transform:translateY(2px);box-shadow:none}
 .btn.sec{background:#fff;color:var(--tinta);border:3px solid var(--tinta);box-shadow:none}
 .btn.verde{background:var(--verde)}
