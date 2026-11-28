@@ -1,0 +1,16 @@
+{
+  "name": "Control de piñatas",
+  "short_name": "Piñatas",
+  "description": "Registra los materiales de cada piñata y conoce su costo.",
+  "lang": "es-MX",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f1ff",
+  "theme_color": "#e6007e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

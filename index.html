@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#e6007e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piñatas">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Control de piñatas</title>
+<style>
+:root{
+  --magenta:#e6007e; --naranja:#ff8a00; --amarillo:#ffd400; --verde:#00b894;
+  --azul:#2f6bff; --morado:#7c3aed; --tinta:#2a1745; --papel:#f6f1ff; --blanco:#fff;
+  --sombra:0 3px 0 rgba(42,23,69,.18);
+  --fuente:ui-rounded,"SF Pro Rounded","Avenir Next Rounded","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--fuente);color:var(--tinta);background:var(--papel);
+  background-image:
+    radial-gradient(circle at 12% 18%,rgba(255,212,0,.55) 0 5px,transparent 6px),
+    radial-gradient(circle at 78% 8%,rgba(230,0,126,.35) 0 4px,transparent 5px),
+    radial-gradient(circle at 40% 62%,rgba(47,107,255,.35) 0 5px,transparent 6px),
+    radial-gradient(circle at 90% 74%,rgba(0,184,148,.40) 0 4px,transparent 5px),
+    radial-gradient(circle at 22% 90%,rgba(255,138,0,.40) 0 5px,transparent 6px);
+  background-size:190px 190px,230px 230px,170px 170px,210px 210px,250px 250px;
+  -webkit-text-size-adjust:100%;overscroll-behavior:none;
+}
+#app{min-height:100%;display:flex;flex-direction:column}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+input,select{font-family:inherit;font-size:16px;color:var(--tinta)}
+:focus-visible{outline:3px solid var(--tinta);outline-offset:2px}
+
+/* Encabezado: papel crepé con flecos */
+.top{
+  position:sticky;top:0;z-index:20;background:var(--magenta);color:#fff;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 6px;
+}
+.top h1{margin:0;font-size:24px;font-weight:900;letter-spacing:-.3px;line-height:1.15}
+.top .sub{font-size:14px;font-weight:700;opacity:.92;margin-top:2px}
+.top .fila{display:flex;align-items:center;gap:10px}
+.top .atras{background:rgba(255,255,255,.22);color:#fff;border-radius:14px;width:42px;height:42px;font-size:22px;font-weight:900;flex:none}
+.top .grow{flex:1;min-width:0}
+.top h1,.top .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flecos{
+  position:absolute;left:0;right:0;top:100%;height:20px;pointer-events:none;
+  background:linear-gradient(90deg,var(--magenta) 0 16.6%,var(--naranja) 0 33.3%,var(--amarillo) 0 50%,var(--verde) 0 66.6%,var(--azul) 0 83.3%,var(--morado) 0);
+  background-size:120px 100%;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px),linear-gradient(#000,transparent);
+  -webkit-mask-composite:source-in;mask-composite:intersect;
+  mask:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px),linear-gradient(#000,transparent);
+  clip-path:polygon(0 0,100% 0,100% 55%,96% 100%,92% 60%,88% 90%,84% 50%,80% 100%,76% 62%,72% 88%,68% 52%,64% 100%,60% 60%,56% 92%,52% 50%,48% 100%,44% 58%,40% 90%,36% 52%,32% 100%,28% 60%,24% 90%,20% 50%,16% 100%,12% 62%,8% 88%,4% 54%,0 100%);
+}
+
+main{flex:1;padding:30px 14px calc(96px + env(safe-area-inset-bottom))}
+.vacio{text-align:center;padding:34px 20px;background:#fff;border-radius:26px;box-shadow:var(--sombra);margin-top:6px}
+.vacio .gran{font-size:54px;line-height:1}
+.vacio h2{margin:10px 0 6px;font-size:21px}
+.vacio p{margin:0 auto 16px;max-width:30ch;font-weight:600;opacity:.8;line-height:1.4}
+
+/* Botones */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:18px;font-weight:900;font-size:17px;background:var(--magenta);color:#fff;box-shadow:var(--sombra)}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.btn.sec{background:#fff;color:var(--tinta);border:3px solid var(--tinta);box-shadow:none}
+.btn.verde{background:var(--verde)}
+.btn.peligro{background:#fff;color:#c2002f;border:3px solid #c2002f;box-shadow:none}
+.btn.chico{min-height:40px;padding:0 14px;font-size:15px;border-radius:14px}
+.btn.ancho{width:100%}
+
+/* Tarjetas de proyecto */
+.lista{display:grid;gap:12px}
+.proy{display:block;width:100%;text-align:left;background:#fff;border-radius:22px;padding:14px 16px 14px 22px;box-shadow:var(--sombra);position:relative;overflow:hidden}
+.proy::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;background:var(--c,var(--magenta))}
+.proy:active{transform:translateY(2px);box-shadow:none}
+.proy .n{font-size:19px;font-weight:900;line-height:1.2}
+.proy .c{font-size:14px;font-weight:700;opacity:.65;margin-top:2px}
+.proy .pie{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
+.proy .costo{font-size:22px;font-weight:900}
+.etq{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:900;background:var(--amarillo);color:var(--tinta)}
+.etq.ok{background:var(--verde);color:#fff}
+.etq.alerta{background:#ffe1e8;color:#b0002a}
+
+/* Pestañas inferiores */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:3px solid var(--tinta)}
+nav button{flex:1;min-height:54px;border-radius:16px;background:transparent;font-weight:900;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;opacity:.65}
+nav button .i{font-size:22px;line-height:1}
+nav button[aria-current="page"]{background:var(--amarillo);opacity:1}
+
+/* Proyecto abierto */
+.resumen{display:flex;gap:10px;margin-bottom:14px}
+.caja{flex:1;background:#fff;border-radius:20px;padding:10px 14px;box-shadow:var(--sombra)}
+.caja .t{font-size:13px;font-weight:800;opacity:.65}
+.caja .v{font-size:26px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.caja.fuerte{background:var(--tinta);color:#fff}
+.caja.fuerte .t{opacity:.8}
+.caja .v.pos{color:#007a63}.caja .v.neg{color:#c2002f}
+.caja.fuerte .v.pos{color:#7dffd9}.caja.fuerte .v.neg{color:#ff9fb5}
+
+.rejilla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mat{position:relative;border-radius:24px;background:var(--c);color:var(--ct,#fff);box-shadow:var(--sombra);overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+.mat .cuerpo{display:block;width:100%;text-align:left;background:transparent;padding:14px 12px 8px;min-height:116px;color:inherit}
+.mat .cuerpo:active{transform:scale(.97)}
+.mat .em{font-size:34px;line-height:1}
+.mat .nom{font-size:17px;font-weight:900;line-height:1.15;margin-top:6px;overflow-wrap:anywhere}
+.mat .info{font-size:13px;font-weight:800;opacity:.9;margin-top:2px}
+.mat .cant{position:absolute;right:10px;top:10px;min-width:38px;height:38px;padding:0 10px;border-radius:99px;background:#fff;color:var(--tinta);font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.mat .cant.cero{background:rgba(255,255,255,.35);color:inherit}
+.mat .pie{display:flex;gap:6px;padding:0 8px 8px}
+.mat .pie button{flex:1;min-height:40px;border-radius:12px;background:rgba(255,255,255,.28);font-weight:900;font-size:16px;color:inherit}
+.mat .pie button:active{background:rgba(255,255,255,.5)}
+.mat .pie button:disabled{opacity:.35}
+.mat .poco{position:absolute;left:0;bottom:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#fff 0 8px,transparent 8px 14px);opacity:.9}
+.pop{animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
+.conf{position:fixed;width:10px;height:14px;border-radius:2px;pointer-events:none;z-index:99;animation:vuela .7s ease-out forwards}
+@keyframes vuela{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+
+h3{font-size:18px;margin:22px 4px 8px;font-weight:900}
+.reg{background:#fff;border-radius:20px;box-shadow:var(--sombra);overflow:hidden}
+.reg .fila{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:2px dashed #e5dcf7}
+.reg .fila:last-child{border-bottom:0}
+.reg .em{font-size:22px}
+.reg .tx{flex:1;min-width:0;font-weight:800;line-height:1.2}
+.reg .tx small{display:block;font-weight:700;opacity:.6;font-size:13px}
+.reg .m{font-weight:900;font-variant-numeric:tabular-nums}
+.reg .x{width:38px;height:38px;border-radius:12px;background:#f1e9ff;font-weight:900;font-size:18px}
+.acciones{display:grid;gap:10px;margin-top:18px}
+
+/* Materiales */
+.fmat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border-radius:20px;padding:12px 14px;box-shadow:var(--sombra)}
+.fmat:active{transform:translateY(2px);box-shadow:none}
+.fmat .bola{width:50px;height:50px;border-radius:16px;background:var(--c);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.fmat .tx{flex:1;min-width:0}
+.fmat .tx b{font-size:17px;display:block;line-height:1.2}
+.fmat .tx span{font-size:14px;font-weight:700;opacity:.7}
+.fmat .pr{font-weight:900;font-size:16px;text-align:right}
+
+/* Hojas (formularios) */
+.velo{position:fixed;inset:0;z-index:60;background:rgba(42,23,69,.55);display:flex;align-items:flex-end;justify-content:center}
+.hoja{width:100%;max-width:560px;max-height:92%;overflow:auto;background:#fff;border-radius:28px 28px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:sube .22s ease-out}
+@keyframes sube{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.hoja h2{margin:0 0 12px;font-size:22px;font-weight:900}
+label{display:block;font-weight:800;font-size:15px;margin:12px 0 5px}
+label small{font-weight:700;opacity:.65}
+.campo{width:100%;min-height:50px;border:3px solid var(--tinta);border-radius:16px;padding:0 14px;background:#fff}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.colores{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.colores button{width:42px;height:42px;border-radius:50%;background:var(--c);border:3px solid transparent}
+.colores button[aria-pressed="true"]{border-color:var(--tinta);transform:scale(1.12)}
+.emojis{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.emojis button{width:44px;height:44px;border-radius:12px;background:#f1e9ff;font-size:24px;border:3px solid transparent}
+.emojis button[aria-pressed="true"]{border-color:var(--tinta);background:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.chips button{min-height:46px;padding:0 16px;border-radius:14px;background:#f1e9ff;font-weight:900;font-size:17px}
+.nota{font-size:14px;font-weight:700;opacity:.7;line-height:1.35;margin:6px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;background:var(--tinta);color:#fff;padding:12px 18px;border-radius:99px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:90%;text-align:center}
+@media (min-width:700px){main{max-width:720px;margin:0 auto;width:100%}.rejilla{grid-template-columns:repeat(3,1fr)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+/* ============ Datos ============ */
+const KEY = "pinatas.v1";
+const COLORES = ["#e6007e","#ff8a00","#ffd400","#00b894","#2f6bff","#7c3aed"];
+const TEXTO_OSCURO = {"#ffd400":true};
+const EMOJIS = ["🧻","📦","🧴","🎀","✂️","🍬","🎈","⭐","🖍️","📎","🧵","🪄"];
+const UNIDADES = {
+  pieza:{step:1}, pliego:{step:1}, hoja:{step:1}, rollo:{step:0.25}, bolsa:{step:1},
+  metro:{step:0.5}, cm:{step:10}, ml:{step:10}, litro:{step:0.1}, gramo:{step:10}, kilo:{step:0.1}
+};
+const EJEMPLOS = [
+  {name:"Papel crepé",unit:"pliego",emoji:"🧻"},
+  {name:"Cartón",unit:"pieza",emoji:"📦"},
+  {name:"Pegamento blanco",unit:"ml",emoji:"🧴",step:10,pack:1000},
+  {name:"Listón",unit:"metro",emoji:"🎀",step:0.5},
+  {name:"Papel de china",unit:"pliego",emoji:"🎈"},
+  {name:"Diamantina",unit:"gramo",emoji:"⭐",step:5,pack:100}
+];
+
+let S = cargar();
+function cargar(){
+  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && d.materials && d.projects) return d; }catch(e){}
+  return {v:1, materials:[], projects:[]};
+}
+function guardar(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ aviso("No se pudo guardar. Exporta un respaldo ya."); }
+}
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const $ = (s,r=document)=>r.querySelector(s);
+const esc = t => String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dinero = n => new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(n||0);
+const num = n => String(Number((+n||0).toFixed(2)));
+const costoUnit = m => (m.pack>0 ? m.price/m.pack : 0);
+const color = i => COLORES[i % COLORES.length];
+const mat = id => S.materials.find(m=>m.id===id);
+const proy = id => S.projects.find(p=>p.id===id);
+const costoProy = p => p.entries.reduce((a,e)=>a+e.qty*e.cost,0);
+const usado = (p,mid) => p.entries.filter(e=>e.mid===mid).reduce((a,e)=>a+e.qty,0);
+
+/* ============ Navegación ============ */
+let ruta = {v:"proyectos"};
+function ir(r){ ruta=r; render(); window.scrollTo(0,0); }
+
+function render(){
+  const app = $("#app");
+  let cuerpo="";
+  if(ruta.v==="proyectos") cuerpo = vistaProyectos();
+  else if(ruta.v==="proyecto") cuerpo = vistaProyecto();
+  else if(ruta.v==="materiales") cuerpo = vistaMateriales();
+  else cuerpo = vistaRespaldo();
+  app.innerHTML = cuerpo + navegacion();
+  const act = ruta.v==="proyecto" ? "proyectos" : ruta.v;
+  document.querySelectorAll("nav button").forEach(b=>{ if(b.dataset.ir===act) b.setAttribute("aria-current","page"); });
+}
+function navegacion(){
+  const b=(k,i,t)=>`<button data-ir="${k}" data-a="nav"><span class="i">${i}</span>${t}</button>`;
+  return `<nav>${b("proyectos","🎉","Piñatas")}${b("materiales","🧻","Materiales")}${b("respaldo","💾","Respaldo")}</nav>`;
+}
+function encabezado(titulo,sub,atras){
+  return `<header class="top"><div class="fila">${atras?`<button class="atras" data-a="atras" aria-label="Volver">‹</button>`:""}
+  <div class="grow"><h1>${esc(titulo)}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div></div><div class="flecos"></div></header>`;
+}
+
+/* ============ Vistas ============ */
+function vistaProyectos(){
+  const abiertos = S.projects.filter(p=>p.status!=="done").sort((a,b)=>b.created-a.created);
+  const hechos = S.projects.filter(p=>p.status==="done").sort((a,b)=>b.closed-a.closed);
+  let h = encabezado("Mis piñatas", S.projects.length? `${abiertos.length} en proceso`:"¡A romperla!");
+  h += "<main>";
+  if(!S.projects.length){
+    h += `<div class="vacio"><div class="gran">🪅</div><h2>Empieza tu primera piñata</h2>
+      <p>${S.materials.length?"Crea el proyecto y ve tocando los materiales conforme los uses.":"Primero agrega tus materiales con su precio; después registrarlos será de un toque."}</p>
+      <button class="btn" data-a="${S.materials.length?"nuevo-proy":"ir-mat"}">${S.materials.length?"Nueva piñata":"Agregar materiales"}</button></div>`;
+  } else {
+    h += `<button class="btn ancho" data-a="nuevo-proy">＋ Nueva piñata</button>`;
+    h += `<div class="lista" style="margin-top:14px">${abiertos.map(tarjetaProy).join("")}</div>`;
+    if(hechos.length) h += `<h3>Terminadas</h3><div class="lista">${hechos.map(tarjetaProy).join("")}</div>`;
+  }
+  return h+"</main>";
+}
+function tarjetaProy(p){
+  const i = S.projects.indexOf(p);
+  const c = costoProy(p);
+  return `<button class="proy" style="--c:${color(i)}" data-a="abrir" data-id="${p.id}">
+    <div class="n">${esc(p.name)}</div>${p.client?`<div class="c">Para ${esc(p.client)}</div>`:""}
+    <div class="pie"><span class="costo">${dinero(c)}</span>
+    <span class="etq ${p.status==="done"?"ok":""}">${p.status==="done"?"Terminada":"En proceso"}</span></div></button>`;
+}
+
+function vistaProyecto(){
+  const p = proy(ruta.id); if(!p){ ruta={v:"proyectos"}; return vistaProyectos(); }
+  const c = costoProy(p);
+  const gan = p.price>0 ? p.price - c : null;
+  const cerrado = p.status==="done";
+  let h = encabezado(p.name, p.client?`Para ${p.client}`:(cerrado?"Terminada":"En proceso"), true);
+  h += "<main>";
+  h += `<div class="resumen"><div class="caja fuerte"><div class="t">Materiales</div><div class="v" id="total">${dinero(c)}</div></div>
+    <button class="caja" data-a="precio" style="text-align:left"><div class="t">${gan===null?"Precio de venta":"Ganancia"}</div>
+    <div class="v ${gan===null?"":(gan>=0?"pos":"neg")}">${gan===null?"Poner ＋":dinero(gan)}</div></button></div>`;
+  if(!S.materials.length){
+    h += `<div class="vacio"><div class="gran">🧻</div><h2>Aún no hay materiales</h2><p>Agrega los materiales con su precio para poder registrarlos aquí.</p><button class="btn" data-a="ir-mat">Agregar materiales</button></div>`;
+  } else {
+    h += `<div class="rejilla">${S.materials.map((m,i)=>tile(p,m,i,cerrado)).join("")}</div>`;
+  }
+  const ent = [...p.entries].reverse();
+  h += `<h3>Lo que ha usado</h3>`;
+  h += ent.length ? `<div class="reg">${ent.map(e=>`<div class="fila"><span class="em">${esc(e.emoji||"•")}</span>
+      <div class="tx">${esc(e.name)}<small>${num(e.qty)} ${esc(e.unit)} · ${hora(e.t)}</small></div>
+      <span class="m">${dinero(e.qty*e.cost)}</span>${cerrado?"":`<button class="x" data-a="borrar-ent" data-id="${e.id}" aria-label="Quitar">✕</button>`}</div>`).join("")}</div>`
+    : `<div class="vacio" style="padding:20px"><p style="margin:0">Todavía no registras nada. Toca un material cuando lo uses.</p></div>`;
+  h += `<div class="acciones">`;
+  h += cerrado ? `<button class="btn sec ancho" data-a="reabrir">Volver a abrir</button>`
+               : `<button class="btn verde ancho" data-a="terminar">✓ Terminé esta piñata</button>`;
+  h += `<button class="btn sec ancho" data-a="editar-proy">Editar nombre o cliente</button>
+        <button class="btn peligro ancho" data-a="borrar-proy">Eliminar piñata</button></div>`;
+  return h+"</main>";
+}
+function tile(p,m,i,cerrado){
+  const u = usado(p,m.id);
+  const col = color(i), oscuro = TEXTO_OSCURO[col];
+  const poco = m.stock!=null && m.stock <= (m.min||0) ;
+  return `<div class="mat" id="t-${m.id}" style="--c:${col};--ct:${oscuro?"#2a1745":"#fff"}">
+    <button class="cuerpo" data-a="sumar" data-id="${m.id}" ${cerrado?"disabled":""}>
+      <div class="em">${esc(m.emoji)}</div><div class="nom">${esc(m.name)}</div>
+      <div class="info">+${num(m.step)} ${esc(m.unit)} · ${dinero(costoUnit(m)*m.step)}</div>
+      ${m.stock!=null?`<div class="info">Quedan ${num(m.stock)}</div>`:""}
+    </button>
+    <span class="cant ${u?"":"cero"}">${num(u)}</span>
+    ${cerrado?"":`<div class="pie"><button data-a="restar" data-id="${m.id}" ${u>0?"":"disabled"} aria-label="Quitar uno">−</button>
+      <button data-a="otra" data-id="${m.id}" aria-label="Otra cantidad">otra</button></div>`}
+    ${poco?`<span class="poco"></span>`:""}</div>`;
+}
+
+function vistaMateriales(){
+  let h = encabezado("Materiales","Con su precio por unidad");
+  h += "<main>";
+  if(!S.materials.length){
+    h += `<div class="vacio"><div class="gran">🧻</div><h2>Tu catálogo está vacío</h2>
+      <p>Agrega lo que usas en las piñatas. Puedes empezar con una lista típica y ponerle tus precios.</p>
+      <div style="display:grid;gap:10px"><button class="btn" data-a="nuevo-mat">Agregar un material</button>
+      <button class="btn sec" data-a="ejemplos">Cargar lista típica</button></div></div>`;
+  } else {
+    h += `<button class="btn ancho" data-a="nuevo-mat">＋ Nuevo material</button><div class="lista" style="margin-top:14px">`;
+    h += S.materials.map((m,i)=>{
+      const falta = !(costoUnit(m)>0);
+      return `<button class="fmat" style="--c:${color(i)}" data-a="editar-mat" data-id="${m.id}">
+        <div class="bola">${esc(m.emoji)}</div>
+        <div class="tx"><b>${esc(m.name)}</b><span>${falta?`<span class="etq alerta">Falta el precio</span>`:`${dinero(costoUnit(m))} por ${esc(m.unit)}`}${m.stock!=null?` · hay ${num(m.stock)}`:""}</span></div>
+        <div class="pr">›</div></button>`;}).join("");
+    h += `</div>`;
+  }
+  return h+"</main>";
+}
+
+function vistaRespaldo(){
+  let h = encabezado("Respaldo","Tus datos viven en este teléfono");
+  h += `<main><div class="vacio" style="text-align:left"><h2 style="margin-top:0">Guarda una copia</h2>
+    <p style="margin:0 0 14px;max-width:none">Si cambias de teléfono o se borra la app, se pierden los datos. Guarda una copia de vez en cuando (en Archivos o mándatela por WhatsApp).</p>
+    <button class="btn ancho" data-a="exportar">💾 Guardar copia</button></div>
+    <div class="vacio" style="text-align:left;margin-top:14px"><h2 style="margin-top:0">Recuperar una copia</h2>
+    <p style="margin:0 0 14px;max-width:none">Reemplaza todo lo que hay ahora por lo que tenga el archivo.</p>
+    <button class="btn sec ancho" data-a="importar">📂 Abrir copia</button>
+    <input type="file" id="archivo" accept="application/json,.json" hidden></div>
+    <p class="nota" style="text-align:center;margin-top:16px">${S.projects.length} piñatas · ${S.materials.length} materiales</p></main>`;
+  return h;
+}
+
+/* ============ Utilidades de UI ============ */
+function hora(t){ const d=new Date(t); return d.toLocaleDateString("es-MX",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}); }
+function aviso(t){
+  const o=$(".toast"); if(o) o.remove();
+  const e=document.createElement("div"); e.className="toast"; e.setAttribute("role","status"); e.textContent=t;
+  document.body.appendChild(e); setTimeout(()=>e.remove(),2600);
+}
+function confeti(x,y){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  for(let i=0;i<9;i++){
+    const e=document.createElement("span"); e.className="conf";
+    const a=Math.random()*Math.PI*2, d=40+Math.random()*50;
+    e.style.cssText=`left:${x}px;top:${y}px;background:${COLORES[i%6]};--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d-20}px;--r:${Math.random()*540-270}deg`;
+    document.body.appendChild(e); setTimeout(()=>e.remove(),750);
+  }
+}
+function hoja(html,montar){
+  cerrarHoja();
+  const v=document.createElement("div"); v.className="velo"; v.id="velo";
+  v.innerHTML=`<div class="hoja" role="dialog" aria-modal="true">${html}</div>`;
+  v.addEventListener("click",e=>{ if(e.target===v) cerrarHoja(); });
+  document.body.appendChild(v);
+  if(montar) montar(v.firstElementChild);
+}
+function cerrarHoja(){ const v=$("#velo"); if(v) v.remove(); }
+function confirmar(titulo,texto,boton,fn){
+  hoja(`<h2>${esc(titulo)}</h2><p class="nota" style="font-size:16px;opacity:.85">${esc(texto)}</p>
+    <div class="dos" style="margin-top:16px"><button class="btn sec" id="no">Cancelar</button><button class="btn peligro" id="si">${esc(boton)}</button></div>`,
+    h=>{ $("#no",h).onclick=cerrarHoja; $("#si",h).onclick=()=>{cerrarHoja();fn();}; });
+}
+
+/* ============ Registro de uso ============ */
+function agregar(p,m,qty,x,y){
+  if(!(qty>0) || p.status==="done") return;
+  p.entries.push({id:uid(),mid:m.id,name:m.name,unit:m.unit,emoji:m.emoji,qty:+qty,cost:costoUnit(m),t:Date.now()});
+  if(m.stock!=null) m.stock = Math.max(0, +(m.stock-qty).toFixed(4));
+  guardar(); refrescarProyecto(m.id);
+  if(x!=null) confeti(x,y);
+  if(!(costoUnit(m)>0)) aviso(`A «${m.name}» le falta el precio`);
+}
+function quitarUno(p,m){
+  const paso = Math.min(m.step, usado(p,m.id));
+  if(paso<=0) return;
+  const e=[...p.entries].reverse().find(e=>e.mid===m.id && e.qty>0);
+  if(e && e.qty<=paso+1e-9){ p.entries.splice(p.entries.indexOf(e),1); if(m.stock!=null) m.stock=+(m.stock+e.qty).toFixed(4); }
+  else if(e){ e.qty=+(e.qty-paso).toFixed(4); if(m.stock!=null) m.stock=+(m.stock+paso).toFixed(4); }
+  guardar(); refrescarProyecto(m.id);
+}
+function refrescarProyecto(mid){
+  const y=window.scrollY; render(); window.scrollTo(0,y);
+  const t=$("#t-"+mid); if(t) t.classList.add("pop");
+}
+
+/* ============ Formularios ============ */
+function formMaterial(m){
+  const nuevo=!m; m = m || {name:"",unit:"pieza",emoji:EMOJIS[0],price:"",pack:1,step:1,stock:null};
+  let emoji=m.emoji;
+  const opts = Object.keys(UNIDADES).map(u=>`<option ${u===m.unit?"selected":""}>${u}</option>`).join("");
+  hoja(`<h2>${nuevo?"Nuevo material":"Editar material"}</h2>
+    <label>Nombre</label><input class="campo" id="f-nom" value="${esc(m.name)}" placeholder="Ej. Papel crepé" autocomplete="off">
+    <label>Ícono</label><div class="emojis" id="f-em">${EMOJIS.map(e=>`<button type="button" aria-pressed="${e===emoji}" data-e="${e}">${e}</button>`).join("")}</div>
+    <label>Se mide en</label><select class="campo" id="f-uni">${opts}</select>
+    <div class="dos"><div><label>Pagué ($)</label><input class="campo" id="f-pre" inputmode="decimal" value="${m.price===""?"":m.price}" placeholder="0"></div>
+    <div><label>Por cuántas <span id="f-u2">${esc(m.unit)}</span></label><input class="campo" id="f-pack" inputmode="decimal" value="${m.pack}"></div></div>
+    <p class="nota" id="f-calc"></p>
+    <div class="dos"><div><label>Cada toque suma</label><input class="campo" id="f-step" inputmode="decimal" value="${m.step}"></div>
+    <div><label>Tengo <small>(opcional)</small></label><input class="campo" id="f-stock" inputmode="decimal" value="${m.stock==null?"":m.stock}" placeholder="—"></div></div>
+    <div class="dos" style="margin-top:18px">${nuevo?`<button class="btn sec" id="f-no">Cancelar</button>`:`<button class="btn peligro" id="f-del">Eliminar</button>`}<button class="btn" id="f-ok">Guardar</button></div>`,
+  h=>{
+    const calc=()=>{ const pr=parseFloat($("#f-pre",h).value.replace(",",".")), pk=parseFloat($("#f-pack",h).value.replace(",","."));
+      $("#f-calc",h).textContent = pr>0&&pk>0 ? `Cada ${$("#f-uni",h).value} cuesta ${dinero(pr/pk)}.` : "Escribe cuánto pagaste y cuántas unidades trae."; };
+    h.querySelectorAll("#f-em button").forEach(b=>b.onclick=()=>{ emoji=b.dataset.e; h.querySelectorAll("#f-em button").forEach(x=>x.setAttribute("aria-pressed",x===b)); });
+    $("#f-uni",h).onchange=e=>{ const u=e.target.value; $("#f-u2",h).textContent=u; $("#f-step",h).value=UNIDADES[u].step; calc(); };
+    ["#f-pre","#f-pack"].forEach(s=>$(s,h).oninput=calc); calc();
+    if($("#f-no",h)) $("#f-no",h).onclick=cerrarHoja;
+    if($("#f-del",h)) $("#f-del",h).onclick=()=>confirmar("¿Eliminar material?","Los proyectos anteriores conservan lo que ya registraron.","Eliminar",()=>{ S.materials=S.materials.filter(x=>x.id!==m.id); guardar(); render(); });
+    $("#f-ok",h).onclick=()=>{
+      const n=$("#f-nom",h).value.trim(); if(!n){ aviso("Ponle un nombre"); return; }
+      const f=s=>parseFloat($(s,h).value.replace(",","."));
+      const d={name:n,emoji,unit:$("#f-uni",h).value,price:f("#f-pre")||0,pack:f("#f-pack")>0?f("#f-pack"):1,step:f("#f-step")>0?f("#f-step"):1,
+               stock:$("#f-stock",h).value.trim()===""?null:Math.max(0,f("#f-stock")||0)};
+      if(nuevo) S.materials.push({id:uid(),...d}); else Object.assign(m,d);
+      guardar(); cerrarHoja(); render();
+    };
+  });
+}
+function formProyecto(p){
+  const nuevo=!p;
+  hoja(`<h2>${nuevo?"Nueva piñata":"Editar piñata"}</h2>
+    <label>¿Qué piñata es?</label><input class="campo" id="p-nom" value="${esc(p?p.name:"")}" placeholder="Ej. Estrella de Stitch" autocomplete="off">
+    <label>¿Para quién? <small>(opcional)</small></label><input class="campo" id="p-cli" value="${esc(p?p.client:"")}" placeholder="Ej. Ana" autocomplete="off">
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="p-no">Cancelar</button><button class="btn" id="p-ok">${nuevo?"Empezar":"Guardar"}</button></div>`,
+  h=>{
+    setTimeout(()=>$("#p-nom",h).focus(),50);
+    $("#p-no",h).onclick=cerrarHoja;
+    $("#p-ok",h).onclick=()=>{
+      const n=$("#p-nom",h).value.trim(); if(!n){ aviso("Ponle un nombre a la piñata"); return; }
+      const c=$("#p-cli",h).value.trim();
+      if(nuevo){ const np={id:uid(),name:n,client:c,price:0,status:"open",created:Date.now(),closed:null,entries:[]}; S.projects.push(np); guardar(); cerrarHoja(); ir({v:"proyecto",id:np.id}); }
+      else { p.name=n; p.client=c; guardar(); cerrarHoja(); render(); }
+    };
+  });
+}
+function formPrecio(p){
+  const c=costoProy(p);
+  hoja(`<h2>Precio de venta</h2><p class="nota" style="font-size:16px;opacity:.85">Los materiales de esta piñata cuestan ${dinero(c)}.</p>
+    <label>¿En cuánto la vendes? ($)</label><input class="campo" id="v-pre" inputmode="decimal" value="${p.price>0?p.price:""}" placeholder="0">
+    <p class="nota" id="v-gan"></p>
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="v-no">Cancelar</button><button class="btn" id="v-ok">Guardar</button></div>`,
+  h=>{
+    const inp=$("#v-pre",h), calc=()=>{ const v=parseFloat(inp.value.replace(",",".")); $("#v-gan",h).textContent = v>0 ? `Te quedan ${dinero(v-c)} después de materiales (sin contar tu tiempo).` : ""; };
+    inp.oninput=calc; calc(); setTimeout(()=>inp.focus(),50);
+    $("#v-no",h).onclick=cerrarHoja;
+    $("#v-ok",h).onclick=()=>{ p.price=parseFloat(inp.value.replace(",","."))||0; guardar(); cerrarHoja(); render(); };
+  });
+}
+function formCantidad(p,m){
+  const chips=[0.25,0.5,1,2,5].map(q=>`<button data-q="${q}">${q===0.25?"¼":q===0.5?"½":q}</button>`).join("");
+  hoja(`<h2>${esc(m.emoji)} ${esc(m.name)}</h2><p class="nota">¿Cuánto usaste? (en ${esc(m.unit)})</p>
+    <div class="chips">${chips}</div>
+    <label>O escribe la cantidad</label><input class="campo" id="q-in" inputmode="decimal" placeholder="Ej. 35">
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="q-no">Cancelar</button><button class="btn" id="q-ok">Agregar</button></div>`,
+  h=>{
+    h.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ cerrarHoja(); agregar(p,m,parseFloat(b.dataset.q)); });
+    $("#q-no",h).onclick=cerrarHoja;
+    $("#q-ok",h).onclick=()=>{ const q=parseFloat($("#q-in",h).value.replace(",",".")); if(!(q>0)){ aviso("Escribe una cantidad"); return; } cerrarHoja(); agregar(p,m,q); };
+  });
+}
+
+/* ============ Respaldo ============ */
+async function exportar(){
+  const txt=JSON.stringify(S,null,1), nombre=`pinatas-${new Date().toISOString().slice(0,10)}.json`;
+  const file=new File([txt],nombre,{type:"application/json"});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Copia de mis piñatas"}); return; }
+  }catch(e){ if(e&&e.name==="AbortError") return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000); aviso("Copia guardada");
+}
+function importar(archivo){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!d || !Array.isArray(d.materials) || !Array.isArray(d.projects)) throw 0;
+      confirmar("¿Reemplazar todo?",`El archivo trae ${d.projects.length} piñatas y ${d.materials.length} materiales. Lo que hay ahora se perderá.`,"Reemplazar",()=>{ S=d; guardar(); ir({v:"proyectos"}); aviso("Copia recuperada"); });
+    }catch(e){ aviso("Ese archivo no es una copia válida"); }
+  };
+  r.readAsText(archivo);
+}
+
+/* ============ Eventos ============ */
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-a],[data-ir]"); if(!b) return;
+  const a=b.dataset.a, id=b.dataset.id;
+  if(b.dataset.ir){ ir({v:b.dataset.ir}); return; }
+  const p = ruta.v==="proyecto" ? proy(ruta.id) : null;
+  switch(a){
+    case "atras": ir({v:"proyectos"}); break;
+    case "abrir": ir({v:"proyecto",id}); break;
+    case "nuevo-proy": formProyecto(); break;
+    case "editar-proy": formProyecto(p); break;
+    case "precio": formPrecio(p); break;
+    case "ir-mat": ir({v:"materiales"}); break;
+    case "nuevo-mat": formMaterial(); break;
+    case "editar-mat": formMaterial(mat(id)); break;
+    case "ejemplos":
+      EJEMPLOS.forEach(e=>S.materials.push({id:uid(),name:e.name,emoji:e.emoji,unit:e.unit,price:0,pack:e.pack||1,step:e.step||UNIDADES[e.unit].step,stock:null}));
+      guardar(); render(); aviso("Ahora ponle precio a cada uno"); break;
+    case "sumar": { const m=mat(id); const r=b.getBoundingClientRect(); agregar(p,m,m.step,r.left+r.width/2,r.top+r.height/2); break; }
+    case "restar": quitarUno(p,mat(id)); break;
+    case "otra": formCantidad(p,mat(id)); break;
+    case "borrar-ent": {
+      const i=p.entries.findIndex(e=>e.id===id); if(i<0) break; const e=p.entries[i]; const m=mat(e.mid);
+      if(m && m.stock!=null) m.stock=+(m.stock+e.qty).toFixed(4);
+      p.entries.splice(i,1); guardar(); const y=scrollY; render(); scrollTo(0,y); break; }
+    case "terminar": confirmar("¿Terminaste esta piñata?",`Se cierra con ${dinero(costoProy(p))} en materiales. Podrás volver a abrirla.`,"Sí, terminar",()=>{ p.status="done"; p.closed=Date.now(); guardar(); render(); if(!(p.price>0)) setTimeout(()=>formPrecio(p),150); }); break;
+    case "reabrir": p.status="open"; p.closed=null; guardar(); render(); break;
+    case "borrar-proy": confirmar("¿Eliminar esta piñata?","Se borra con todo lo que registraste. No se puede deshacer.","Eliminar",()=>{ S.projects=S.projects.filter(x=>x.id!==p.id); guardar(); ir({v:"proyectos"}); }); break;
+    case "exportar": exportar(); break;
+    case "importar": $("#archivo").click(); break;
+  }
+});
+document.addEventListener("change",ev=>{ if(ev.target.id==="archivo" && ev.target.files[0]){ importar(ev.target.files[0]); ev.target.value=""; } });
+
+render();
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
