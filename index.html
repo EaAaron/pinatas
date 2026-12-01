@@ -151,6 +151,8 @@ h3{font-size:18px;margin:22px 4px 8px;font-weight:900}
 .fmat .barra.agotado i{background:#c2002f}
 .resumen.inv .caja .v{font-size:24px}
 .fmat .prov{font-size:13px;font-weight:800;opacity:.7;margin-top:2px}
+.elige{cursor:pointer;margin:0;font-size:inherit}
+.elige input{width:24px;height:24px;flex:none;accent-color:var(--principal)}
 .caja.btn-caja{display:block;width:100%;text-align:left;margin-bottom:12px}
 .fmat .bola{width:50px;height:50px;border-radius:16px;background:var(--c);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .fmat .tx{flex:1;min-width:0}
@@ -230,6 +232,8 @@ const mat = id => S.materials.find(m=>m.id===id);
 const proy = id => S.projects.find(p=>p.id===id);
 const costoProy = p => p.entries.reduce((a,e)=>a+e.qty*e.cost,0);
 const usado = (p,mid) => p.entries.filter(e=>e.mid===mid).reduce((a,e)=>a+e.qty,0);
+/* Materiales de una piñata: los que eligió (y siempre los que ya tienen registros). Sin elección = todos (piñatas anteriores). */
+const materialesDe = p => S.materials.filter(m => !Array.isArray(p.mats) || p.mats.includes(m.id) || usado(p,m.id)>0);
 
 /* Inventario: "full" es el nivel de referencia (lo más que has tenido); "min" es el aviso opcional */
 const lleno = m => m.full>0 ? m.full : Math.max(+m.stock||0,1);
@@ -311,7 +315,14 @@ function vistaProyecto(){
   if(!S.materials.length){
     h += `<div class="vacio"><div class="gran">✂️</div><h2>Aún no hay materiales</h2><p>Agrega los materiales con su precio para poder registrarlos aquí.</p><button class="btn" data-a="ir-mat">Agregar materiales</button></div>`;
   } else {
-    h += `<div class="rejilla">${S.materials.map((m,i)=>tile(p,m,i,cerrado)).join("")}</div>`;
+    const vis = materialesDe(p);
+    if(!vis.length){
+      h += `<div class="vacio"><div class="gran">✂️</div><h2>Elige los materiales</h2><p>Marca solo los que vas a usar en esta piñata, para no ver otras marcas del mismo material.</p>
+        ${cerrado?"":`<button class="btn" data-a="elegir-mat">Elegir materiales</button>`}</div>`;
+    } else {
+      h += `<div class="rejilla">${vis.map(m=>tile(p,m,S.materials.indexOf(m),cerrado)).join("")}</div>`;
+      if(!cerrado) h += `<button class="btn sec ancho chico" data-a="elegir-mat" style="margin-top:12px">＋ Elegir materiales (${vis.length} de ${S.materials.length})</button>`;
+    }
   }
   const ent = [...p.entries].reverse();
   h += `<h3>Lo que ha usado</h3>`;
@@ -635,6 +646,34 @@ function formCompra(m,despues){
     };
   });
 }
+function formElegir(p){
+  const elegidos = new Set(Array.isArray(p.mats) ? p.mats : S.materials.map(m=>m.id));
+  const orden = [...S.materials].sort((a,b)=>a.name.localeCompare(b.name,"es") || (a.brand||"").localeCompare(b.brand||"","es"));
+  hoja(`<h2>Materiales de esta piñata</h2>
+    <p class="nota" style="font-size:15px;opacity:.85">Marca solo los que vas a usar. Así no te salen las otras marcas o proveedores del mismo material.</p>
+    <p class="nota" id="e-dup" style="color:#b0002a;opacity:1"></p>
+    <div class="reg" style="margin-top:8px">${orden.map(m=>{
+      const ya = usado(p,m.id)>0;
+      return `<label class="fila elige"><input type="checkbox" data-m="${m.id}" ${elegidos.has(m.id)||ya?"checked":""} ${ya?"disabled":""}>
+        <span class="em">${esc(m.emoji)}</span>
+        <div class="tx">${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}<small>${[m.supplier?`🏪 ${esc(m.supplier)}`:"", costoUnit(m)>0?`${dinero(costoUnit(m))} por ${esc(m.unit)}`:"sin precio", ya?"ya tiene registros":""].filter(Boolean).join(" · ")}</small></div></label>`; }).join("")}</div>
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="e-no">Cancelar</button><button class="btn" id="e-ok">Guardar</button></div>`,
+  h=>{
+    const cajas = [...h.querySelectorAll("input[data-m]")];
+    const marcados = () => cajas.filter(c=>c.checked).map(c=>c.dataset.m);
+    const avisoDup = () => {
+      const cuenta = {}; marcados().forEach(id=>{ const m=mat(id); if(m){ const k=m.name.trim().toLowerCase(); (cuenta[k]=cuenta[k]||[]).push(m.name); } });
+      const rep = Object.values(cuenta).filter(a=>a.length>1).map(a=>`«${a[0]}»`);
+      $("#e-dup",h).textContent = rep.length ? `Ojo: elegiste ${rep.join(", ")} más de una vez (otra marca o proveedor).` : "";
+    };
+    cajas.forEach(c=>c.onchange=avisoDup); avisoDup();
+    $("#e-no",h).onclick=cerrarHoja;
+    $("#e-ok",h).onclick=()=>{
+      p.mats = marcados(); guardar(); cerrarHoja(); render();
+      if(!p.mats.length) aviso("No elegiste ningún material");
+    };
+  });
+}
 function formProyecto(p){
   const nuevo=!p;
   hoja(`<h2>${nuevo?"Nueva piñata":"Editar piñata"}</h2>
@@ -647,7 +686,7 @@ function formProyecto(p){
     $("#p-ok",h).onclick=()=>{
       const n=$("#p-nom",h).value.trim(); if(!n){ aviso("Ponle un nombre a la piñata"); return; }
       const c=$("#p-cli",h).value.trim();
-      if(nuevo){ const np={id:uid(),name:n,client:c,price:0,status:"open",created:Date.now(),closed:null,entries:[]}; S.projects.push(np); guardar(); cerrarHoja(); ir({v:"proyecto",id:np.id}); }
+      if(nuevo){ const np={id:uid(),name:n,client:c,price:0,status:"open",created:Date.now(),closed:null,entries:[],mats:[]}; S.projects.push(np); guardar(); cerrarHoja(); ir({v:"proyecto",id:np.id}); if(S.materials.length) formElegir(np); }
       else { p.name=n; p.client=c; guardar(); cerrarHoja(); render(); }
     };
   });
@@ -711,6 +750,7 @@ document.addEventListener("click",ev=>{
     case "abrir": ir({v:"proyecto",id}); break;
     case "nuevo-proy": formProyecto(); break;
     case "editar-proy": formProyecto(p); break;
+    case "elegir-mat": formElegir(p); break;
     case "precio": formPrecio(p); break;
     case "ir-mat": ir({v:"materiales"}); break;
     case "nuevo-mat": formMaterial(); break;
