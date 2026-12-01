@@ -115,7 +115,13 @@ nav button[aria-current="page"]{background:var(--amarillo);opacity:1}
 .mat .pie button{flex:1;min-height:40px;border-radius:12px;background:rgba(255,255,255,.28);font-weight:900;font-size:16px;color:inherit}
 .mat .pie button:active{background:rgba(255,255,255,.5)}
 .mat .pie button:disabled{opacity:.35}
-.mat .poco{position:absolute;left:0;bottom:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#fff 0 8px,transparent 8px 14px);opacity:.9}
+.mat .quedan{font-size:15px;font-weight:900;margin-top:5px}
+.barra{height:8px;border-radius:99px;background:rgba(42,23,69,.35);overflow:hidden;margin-top:5px}
+.barra i{display:block;height:100%;border-radius:99px;background:#7dffd9}
+.barra.poco i{background:var(--amarillo)}
+.barra.agotado i{background:#ff4d6d}
+.mat .est{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:99px;background:#fff;color:#b0002a;font-size:12px;font-weight:900}
+.mat .est.poco{color:#8a4b00}
 .pop{animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
 .conf{position:fixed;width:10px;height:14px;border-radius:2px;pointer-events:none;z-index:99;animation:vuela .7s ease-out forwards}
@@ -133,8 +139,17 @@ h3{font-size:18px;margin:22px 4px 8px;font-weight:900}
 .acciones{display:grid;gap:10px;margin-top:18px}
 
 /* Materiales */
-.fmat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border-radius:20px;padding:12px 14px;box-shadow:var(--sombra)}
-.fmat:active{transform:translateY(2px);box-shadow:none}
+.fmat{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border-radius:20px;padding:10px 10px 10px 14px;box-shadow:var(--sombra)}
+.fmat .princ{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;background:transparent;padding:0}
+.fmat .princ:active{transform:translateY(2px)}
+.fmat .compre{flex:none;width:64px;min-height:56px;border-radius:14px;background:#f1e9ff;font-weight:900;font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.fmat .compre b{font-size:20px;line-height:1}
+.fmat .compre:active{background:var(--amarillo)}
+.fmat .barra{background:#eadff9;height:7px;max-width:170px}
+.fmat .barra i{background:var(--verde)}
+.fmat .barra.poco i{background:var(--naranja)}
+.fmat .barra.agotado i{background:#c2002f}
+.resumen.inv .caja .v{font-size:24px}
 .fmat .bola{width:50px;height:50px;border-radius:16px;background:var(--c);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .fmat .tx{flex:1;min-width:0}
 .fmat .tx b{font-size:17px;display:block;line-height:1.2}
@@ -212,6 +227,17 @@ const mat = id => S.materials.find(m=>m.id===id);
 const proy = id => S.projects.find(p=>p.id===id);
 const costoProy = p => p.entries.reduce((a,e)=>a+e.qty*e.cost,0);
 const usado = (p,mid) => p.entries.filter(e=>e.mid===mid).reduce((a,e)=>a+e.qty,0);
+
+/* Inventario: "full" es el nivel de referencia (lo más que has tenido); "min" es el aviso opcional */
+const lleno = m => m.full>0 ? m.full : Math.max(+m.stock||0,1);
+const umbral = m => m.min>0 ? m.min : lleno(m)*0.2;
+function estado(m){
+  if(m.stock==null) return null;
+  if(m.stock<=0) return "agotado";
+  return m.stock<=umbral(m) ? "poco" : "ok";
+}
+const ETIQUETA = {poco:"Por agotarse", agotado:"Agotado"};
+const pctNivel = m => Math.max(0,Math.min(100,m.stock/lleno(m)*100));
 
 /* ============ Navegación ============ */
 let ruta = {v:"proyectos"};
@@ -294,17 +320,22 @@ function vistaProyecto(){
 function tile(p,m,i,cerrado){
   const u = usado(p,m.id);
   const col = color(i), oscuro = TEXTO_OSCURO[col];
-  const poco = m.stock!=null && m.stock <= (m.min||0) ;
   return `<div class="mat" id="t-${m.id}" style="--c:${col};--ct:${oscuro?"#2a1745":"#fff"}">
     <button class="cuerpo" data-a="sumar" data-id="${m.id}" ${cerrado?"disabled":""}>
       <div class="em">${esc(m.emoji)}</div><div class="nom">${esc(m.name)}</div>${m.brand?`<div class="info">${esc(m.brand)}</div>`:""}
       <div class="info">+${num(m.step)} ${esc(m.unit)} · ${dinero(costoUnit(m)*m.step)}</div>
-      ${m.stock!=null?`<div class="info">Quedan ${num(m.stock)}</div>`:""}
+      ${m.stock!=null?nivelTile(m):""}
     </button>
     <span class="cant ${u?"":"cero"}">${num(u)}</span>
     ${cerrado?"":`<div class="pie"><button data-a="restar" data-id="${m.id}" ${u>0?"":"disabled"} aria-label="Quitar uno">−</button>
       <button data-a="otra" data-id="${m.id}" aria-label="Otra cantidad">otra</button></div>`}
-    ${poco?`<span class="poco"></span>`:""}</div>`;
+  </div>`;
+}
+function nivelTile(m){
+  const e=estado(m);
+  return `<div class="quedan">Quedan ${num(m.stock)} ${esc(m.unit)}</div>
+    <div class="barra ${e}" role="img" aria-label="Nivel de inventario"><i style="width:${pctNivel(m)}%"></i></div>
+    ${ETIQUETA[e]?`<span class="est ${e}">${ETIQUETA[e]}</span>`:""}`;
 }
 
 function vistaMateriales(){
@@ -316,13 +347,23 @@ function vistaMateriales(){
       <div style="display:grid;gap:10px"><button class="btn" data-a="nuevo-mat">Agregar un material</button>
       <button class="btn sec" data-a="ejemplos">Cargar lista típica</button></div></div>`;
   } else {
+    const ctrl = S.materials.filter(m=>m.stock!=null);
+    const nPoco = ctrl.filter(m=>estado(m)==="poco").length, nAgo = ctrl.filter(m=>estado(m)==="agotado").length;
+    h += `<div class="resumen inv"><div class="caja fuerte"><div class="t">Materiales</div><div class="v">${S.materials.length}</div></div>
+      <div class="caja"><div class="t">Por agotarse</div><div class="v ${nPoco?"neg":""}">${nPoco}</div></div>
+      <div class="caja"><div class="t">Agotados</div><div class="v ${nAgo?"neg":""}">${nAgo}</div></div></div>`;
+    if(!ctrl.length) h += `<p class="nota" style="margin:-4px 4px 12px">Para controlar el inventario, anota cuánto <b>tienes</b> de cada material.</p>`;
     h += `<button class="btn ancho" data-a="nuevo-mat">＋ Nuevo material</button><div class="lista" style="margin-top:14px">`;
     h += S.materials.map((m,i)=>{
-      const falta = !(costoUnit(m)>0);
-      return `<button class="fmat" style="--c:${color(i)}" data-a="editar-mat" data-id="${m.id}">
-        <div class="bola">${esc(m.emoji)}</div>
-        <div class="tx"><b>${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}</b><span>${falta?`<span class="etq alerta">Falta el precio</span>`:`${dinero(costoUnit(m))} por ${esc(m.unit)}`}${m.stock!=null?` · hay ${num(m.stock)}`:""}</span></div>
-        <div class="pr">›</div></button>`;}).join("");
+      const falta = !(costoUnit(m)>0), e = estado(m);
+      return `<div class="fmat" style="--c:${color(i)}">
+        <button class="princ" data-a="editar-mat" data-id="${m.id}">
+          <div class="bola">${esc(m.emoji)}</div>
+          <div class="tx"><b>${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}</b>
+            <span>${falta?`<span class="etq alerta">Falta el precio</span>`:`${dinero(costoUnit(m))} por ${esc(m.unit)}`}${m.stock!=null?` · hay ${num(m.stock)}`:""}</span>
+            ${m.stock!=null?`<div class="barra ${e}"><i style="width:${pctNivel(m)}%"></i></div>${ETIQUETA[e]?`<span class="etq ${e==="agotado"?"alerta":""}" style="margin-top:5px">${ETIQUETA[e]}</span>`:""}`:""}
+          </div></button>
+        <button class="compre" data-a="compre" data-id="${m.id}" aria-label="Compré más ${esc(m.name)}"><b>＋</b>Compré</button></div>`;}).join("");
     h += `</div>`;
   }
   return h+"</main>";
@@ -376,10 +417,14 @@ function confirmar(titulo,texto,boton,fn){
 function agregar(p,m,qty,x,y){
   if(!(qty>0) || p.status==="done") return;
   p.entries.push({id:uid(),mid:m.id,name:m.name,unit:m.unit,emoji:m.emoji,brand:m.brand||"",qty:+qty,cost:costoUnit(m),t:Date.now()});
+  const antes = estado(m);
   if(m.stock!=null) m.stock = Math.max(0, +(m.stock-qty).toFixed(4));
   guardar(); refrescarProyecto(m.id);
   if(x!=null) confeti(x,y);
   if(!(costoUnit(m)>0)) aviso(`A «${m.name}» le falta el precio`);
+  const ahora = estado(m);
+  if(ahora!==antes && ahora==="agotado") aviso(`Se agotó «${m.name}»`);
+  else if(ahora!==antes && ahora==="poco") aviso(`«${m.name}» está por agotarse`);
 }
 function quitarUno(p,m){
   const paso = Math.min(m.step, usado(p,m.id));
@@ -411,6 +456,8 @@ function formMaterial(m){
     <p class="nota" id="f-calc"></p>
     <div class="dos"><div><label>Cada toque suma</label><input class="campo" id="f-step" inputmode="decimal" value="${m.step}"></div>
     <div><label>Tengo <small>(opcional)</small></label><input class="campo" id="f-stock" inputmode="decimal" value="${m.stock==null?"":m.stock}" placeholder="—"></div></div>
+    <label>Avisarme cuando queden <small>(opcional)</small></label><input class="campo" id="f-min" inputmode="decimal" value="${m.min>0?m.min:""}" placeholder="Automático">
+    <p class="nota">Si lo dejas vacío, avisa cuando quede el 20% de lo que tenías. Solo funciona si anotas cuánto tienes.</p>
     <div class="dos" style="margin-top:18px">${nuevo?`<button class="btn sec" id="f-no">Cancelar</button>`:`<button class="btn peligro" id="f-del">Eliminar</button>`}<button class="btn" id="f-ok">Guardar</button></div>`,
   h=>{
     const calc=()=>{ const pr=parseFloat($("#f-pre",h).value.replace(",",".")), pk=parseFloat($("#f-pack",h).value.replace(",","."));
@@ -425,8 +472,32 @@ function formMaterial(m){
       const f=s=>parseFloat($(s,h).value.replace(",","."));
       const d={name:n,brand:$("#f-marca",h).value.trim(),emoji,unit:$("#f-uni",h).value,price:f("#f-pre")||0,pack:f("#f-pack")>0?f("#f-pack"):1,step:f("#f-step")>0?f("#f-step"):1,
                stock:$("#f-stock",h).value.trim()===""?null:Math.max(0,f("#f-stock")||0)};
+      d.min = f("#f-min")>0 ? f("#f-min") : null;
+      if(d.stock==null) d.full = null;
+      else if(!(m.full>0) || d.stock>m.full) d.full = d.stock;   // referencia para la barra
+      else d.full = m.full;
       if(nuevo) S.materials.push({id:uid(),...d}); else Object.assign(m,d);
       guardar(); cerrarHoja(); render();
+    };
+  });
+}
+function formCompra(m){
+  const tiene = m.stock!=null;
+  hoja(`<h2>＋ Compré más</h2>
+    <p class="nota" style="font-size:16px;opacity:.85">${esc(m.emoji)} ${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}<br>${tiene?`Ahora tienes ${num(m.stock)} ${esc(m.unit)}.`:`Aún no controlas cuánto tienes de este material; con esto empezará.`}</p>
+    <label>¿Cuánto compraste? <small>(en ${esc(m.unit)})</small></label><input class="campo" id="c-in" inputmode="decimal" placeholder="Ej. 1000">
+    <p class="nota" id="c-res"></p>
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="c-no">Cancelar</button><button class="btn" id="c-ok">Sumar</button></div>`,
+  h=>{
+    const inp=$("#c-in",h), val=()=>parseFloat(inp.value.replace(",","."));
+    inp.oninput=()=>{ const q=val(); $("#c-res",h).textContent = q>0 ? `Quedarás con ${num((m.stock||0)+q)} ${m.unit}.` : ""; };
+    setTimeout(()=>inp.focus(),50);
+    $("#c-no",h).onclick=cerrarHoja;
+    $("#c-ok",h).onclick=()=>{
+      const q=val(); if(!(q>0)){ aviso("Escribe una cantidad"); return; }
+      m.stock = +((m.stock||0)+q).toFixed(4);
+      m.full = m.stock;                     // reabastecer = barra llena
+      guardar(); cerrarHoja(); render(); aviso(`Ahora tienes ${num(m.stock)} ${m.unit}`);
     };
   });
 }
@@ -510,6 +581,7 @@ document.addEventListener("click",ev=>{
     case "ir-mat": ir({v:"materiales"}); break;
     case "nuevo-mat": formMaterial(); break;
     case "editar-mat": formMaterial(mat(id)); break;
+    case "compre": formCompra(mat(id)); break;
     case "ejemplos":
       EJEMPLOS.forEach(e=>S.materials.push({id:uid(),name:e.name,emoji:e.emoji,unit:e.unit,price:0,pack:e.pack||1,step:e.step||UNIDADES[e.unit].step,stock:null}));
       guardar(); render(); aviso("Ahora ponle precio a cada uno"); break;
