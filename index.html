@@ -150,6 +150,8 @@ h3{font-size:18px;margin:22px 4px 8px;font-weight:900}
 .fmat .barra.poco i{background:var(--naranja)}
 .fmat .barra.agotado i{background:#c2002f}
 .resumen.inv .caja .v{font-size:24px}
+.fmat .prov{font-size:13px;font-weight:800;opacity:.7;margin-top:2px}
+.caja.btn-caja{display:block;width:100%;text-align:left;margin-bottom:12px}
 .fmat .bola{width:50px;height:50px;border-radius:16px;background:var(--c);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .fmat .tx{flex:1;min-width:0}
 .fmat .tx b{font-size:17px;display:block;line-height:1.2}
@@ -243,7 +245,8 @@ function mov(m,tipo,d,nota){
   S.moves.push({id:uid(),mid:m.id,tipo,d:+(+d).toFixed(4),q:m.stock,t:Date.now(),n:nota||""});
   if(S.moves.length>3000) S.moves.splice(0,S.moves.length-3000);
 }
-const pctNivel = m => Math.max(0,Math.min(100,m.stock/lleno(m)*100));
+const valorMat = m => m.stock!=null ? Math.max(0,m.stock)*costoUnit(m) : 0;   // inventario × costo por unidad
+const pctNivel = m =>Math.max(0,Math.min(100,m.stock/lleno(m)*100));
 
 /* ============ Navegación ============ */
 let ruta = {v:"proyectos"};
@@ -355,6 +358,11 @@ function vistaMateriales(){
   } else {
     const ctrl = S.materials.filter(m=>m.stock!=null);
     const nPoco = ctrl.filter(m=>estado(m)==="poco").length, nAgo = ctrl.filter(m=>estado(m)==="agotado").length;
+    if(ctrl.length){
+      const invTotal = ctrl.reduce((a,m)=>a+valorMat(m),0), sinPrecio = ctrl.filter(m=>!(costoUnit(m)>0)).length;
+      h += `<button class="caja fuerte btn-caja" data-a="inversion"><div class="t">Inversión en inventario</div><div class="v">${dinero(invTotal)}</div>
+        <div class="t">${ctrl.length} material${ctrl.length>1?"es":""} con inventario${sinPrecio?` · ${sinPrecio} sin precio no suma`:""} · toca para ver el detalle</div></button>`;
+    }
     h += `<div class="resumen inv"><div class="caja fuerte"><div class="t">Materiales</div><div class="v">${S.materials.length}</div></div>
       <div class="caja"><div class="t">Por agotarse</div><div class="v ${nPoco?"neg":""}">${nPoco}</div></div>
       <div class="caja"><div class="t">Agotados</div><div class="v ${nAgo?"neg":""}">${nAgo}</div></div></div>`;
@@ -367,7 +375,8 @@ function vistaMateriales(){
         <button class="princ" data-a="editar-mat" data-id="${m.id}">
           <div class="bola">${esc(m.emoji)}</div>
           <div class="tx"><b>${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}</b>
-            <span>${falta?`<span class="etq alerta">Falta el precio</span>`:`${dinero(costoUnit(m))} por ${esc(m.unit)}`}${m.stock!=null?` · hay ${num(m.stock)}`:""}</span>
+            <span>${falta?`<span class="etq alerta">Falta el precio</span>`:`${dinero(costoUnit(m))} por ${esc(m.unit)}`}${m.stock!=null?` · hay ${num(m.stock)}${costoUnit(m)>0?` (${dinero(valorMat(m))})`:""}`:""}</span>
+            ${m.supplier?`<div class="prov">🏪 ${esc(m.supplier)}</div>`:""}
             ${m.stock!=null?`<div class="barra ${e}"><i style="width:${pctNivel(m)}%"></i></div>${ETIQUETA[e]?`<span class="etq ${e==="agotado"?"alerta":""}" style="margin-top:5px">${ETIQUETA[e]}</span>`:""}`:""}
           </div></button>
         <div class="acc"><button data-a="compre" data-id="${m.id}" aria-label="Compré más ${esc(m.name)}">＋ Compré</button>
@@ -454,12 +463,15 @@ function refrescarProyecto(mid){
 function formMaterial(m){
   const nuevo=!m; m = m || {name:"",brand:"",unit:"pieza",emoji:EMOJIS[0],price:"",pack:1,step:1,stock:null};
   const marcas=[...new Set(S.materials.map(x=>x.brand).filter(Boolean))];
+  const provs=[...new Set(S.materials.map(x=>x.supplier).filter(Boolean))];
   let emoji=m.emoji;
   const opts = Object.keys(UNIDADES).map(u=>`<option ${u===m.unit?"selected":""}>${u}</option>`).join("");
   hoja(`<h2>${nuevo?"Nuevo material":"Editar material"}</h2>
     <label>Nombre</label><input class="campo" id="f-nom" value="${esc(m.name)}" placeholder="Ej. Papel crepé" autocomplete="off">
     <label>Marca <small>(opcional)</small></label><input class="campo" id="f-marca" list="f-marcas" value="${esc(m.brand||"")}" placeholder="Ej. Resistol" autocomplete="off">
     <datalist id="f-marcas">${marcas.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+    <label>Proveedor <small>(opcional)</small></label><input class="campo" id="f-prov" list="f-provs" value="${esc(m.supplier||"")}" placeholder="Ej. Papelería Lupita" autocomplete="off">
+    <datalist id="f-provs">${provs.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
     <label>Ícono</label><div class="emojis" id="f-em">${EMOJIS.map(e=>`<button type="button" aria-pressed="${e===emoji}" data-e="${e}">${e}</button>`).join("")}</div>
     <label>Se mide en</label><select class="campo" id="f-uni">${opts}</select>
     <div class="dos"><div><label>Pagué ($)</label><input class="campo" id="f-pre" inputmode="decimal" value="${m.price===""?"":m.price}" placeholder="0"></div>
@@ -483,7 +495,7 @@ function formMaterial(m){
     $("#f-ok",h).onclick=()=>{
       const n=$("#f-nom",h).value.trim(); if(!n){ aviso("Ponle un nombre"); return; }
       const f=s=>parseFloat($(s,h).value.replace(",","."));
-      const d={name:n,brand:$("#f-marca",h).value.trim(),emoji,unit:$("#f-uni",h).value,price:f("#f-pre")||0,pack:f("#f-pack")>0?f("#f-pack"):1,step:f("#f-step")>0?f("#f-step"):1,
+      const d={name:n,brand:$("#f-marca",h).value.trim(),supplier:$("#f-prov",h).value.trim(),emoji,unit:$("#f-uni",h).value,price:f("#f-pre")||0,pack:f("#f-pack")>0?f("#f-pack"):1,step:f("#f-step")>0?f("#f-step"):1,
                stock:$("#f-stock",h).value.trim()===""?null:Math.max(0,f("#f-stock")||0)};
       d.min = f("#f-min")>0 ? f("#f-min") : null;
       if(d.stock==null) d.full = null;
@@ -525,6 +537,22 @@ function formHistorial(m){
 const listaCompras = () => S.materials.filter(m=>{ const e=estado(m); return e==="poco"||e==="agotado"; })
   .sort((a,b)=>(estado(a)==="agotado"?0:1)-(estado(b)==="agotado"?0:1));
 const faltante = m => Math.max(0, +(lleno(m)-m.stock).toFixed(4));   // lo que falta para volver al nivel de antes
+function formInversion(){
+  const ctrl = S.materials.filter(m=>m.stock!=null), grupos = {};
+  ctrl.forEach(m=>{ const k=m.supplier||""; (grupos[k]=grupos[k]||[]).push(m); });
+  const sub = k => grupos[k].reduce((a,m)=>a+valorMat(m),0);
+  const claves = Object.keys(grupos).sort((a,b)=> a===""?1 : b===""?-1 : sub(b)-sub(a));
+  const total = ctrl.reduce((a,m)=>a+valorMat(m),0), conTitulo = claves.length>1 || (claves[0]||"")!=="";
+  hoja(`<h2>💰 Inversión en inventario</h2>
+    <p class="nota" style="font-size:15px;opacity:.85">Lo que tienes ahora, a los precios que anotaste: cantidad × costo por unidad. Los materiales sin "Tengo" no cuentan.</p>
+    <div class="caja fuerte" style="margin:12px 0"><div class="t">Total</div><div class="v">${dinero(total)}</div></div>
+    ${claves.map(k=>`${conTitulo?`<h3 style="margin:16px 4px 6px">${k?`🏪 ${esc(k)}`:"Sin proveedor"} · ${dinero(sub(k))}</h3>`:""}
+      <div class="reg">${grupos[k].sort((a,b)=>valorMat(b)-valorMat(a)).map(m=>`<div class="fila"><span class="em">${esc(m.emoji)}</span>
+        <div class="tx">${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}<small>${num(m.stock)} ${esc(m.unit)}${costoUnit(m)>0?"":" · falta el precio"}</small></div>
+        <span class="m">${dinero(valorMat(m))}</span></div>`).join("")}</div>`).join("")}
+    <button class="btn ancho" id="iv-ok" style="margin-top:18px">Cerrar</button>`,
+  h=>{ $("#iv-ok",h).onclick=cerrarHoja; });
+}
 function formPorComprar(){
   const l = listaCompras();
   const total = l.reduce((a,m)=>a+faltante(m)*costoUnit(m),0);
@@ -534,7 +562,7 @@ function formPorComprar(){
       const e=estado(m), f=faltante(m);
       return `<div class="fila"><span class="em">${esc(m.emoji)}</span>
         <div class="tx">${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""} <span class="etq ${e==="agotado"?"alerta":""}">${ETIQUETA[e]}</span>
-          <small>Quedan ${num(m.stock)} ${esc(m.unit)}${f>0?` · Para llenar: ${num(f)} ${esc(m.unit)}${costoUnit(m)>0?` (≈ ${dinero(f*costoUnit(m))})`:""}`:""}</small></div>
+          <small>${m.supplier?`🏪 ${esc(m.supplier)} · `:""}Quedan ${num(m.stock)} ${esc(m.unit)}${f>0?` · Para llenar: ${num(f)} ${esc(m.unit)}${costoUnit(m)>0?` (≈ ${dinero(f*costoUnit(m))})`:""}`:""}</small></div>
         <button class="btn chico" data-comp="${m.id}" aria-label="Compré ${esc(m.name)}">＋ Compré</button></div>`; }).join("")}</div>
     ${total>0?`<p class="nota" style="margin-top:10px">Costo aproximado de llenar todo: <b>${dinero(total)}</b>, con los precios que tienes anotados.</p>`:""}`
     :`<div class="vacio" style="padding:20px;box-shadow:none"><div class="gran">🎉</div><p style="margin:8px 0 0">Todo en orden: no hay nada por comprar.</p></div>`}
@@ -547,8 +575,14 @@ function formPorComprar(){
 }
 async function compartirLista(){
   const l = listaCompras(); if(!l.length) return;
-  const txt = "🛒 Por comprar para las piñatas\n" + l.map(m=>{
-    const f=faltante(m); return `• ${m.name}${m.brand?` (${m.brand})`:""}${f>0?` — ${num(f)} ${m.unit}`:""}`; }).join("\n");
+  const linea = m => { const f=faltante(m); return `• ${m.name}${m.brand?` (${m.brand})`:""}${f>0?` — ${num(f)} ${m.unit}`:""}`; };
+  let cuerpo;
+  if(l.some(m=>m.supplier)){          // con proveedores: agrupa para saber qué comprar en cada lugar
+    const g={}; l.forEach(m=>{ const k=m.supplier||""; (g[k]=g[k]||[]).push(m); });
+    cuerpo = Object.keys(g).sort((a,b)=> a===""?1 : b===""?-1 : a.localeCompare(b,"es"))
+      .map(k=>`\n🏪 ${k||"Sin proveedor"}\n`+g[k].map(linea).join("\n")).join("\n");
+  } else cuerpo = "\n"+l.map(linea).join("\n");
+  const txt = "🛒 Por comprar para las piñatas"+cuerpo;
   try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
   try{ await navigator.clipboard.writeText(txt); aviso("Lista copiada"); }catch(e){ aviso("No se pudo compartir la lista"); }
 }
@@ -684,6 +718,7 @@ document.addEventListener("click",ev=>{
     case "compre": formCompra(mat(id)); break;
     case "ajustar": formAjuste(mat(id)); break;
     case "por-comprar": formPorComprar(); break;
+    case "inversion": formInversion(); break;
     case "ejemplos":
       EJEMPLOS.forEach(e=>S.materials.push({id:uid(),name:e.name,emoji:e.emoji,unit:e.unit,price:0,pack:e.pack||1,step:e.step||UNIDADES[e.unit].step,stock:null}));
       guardar(); render(); aviso("Ahora ponle precio a cada uno"); break;
