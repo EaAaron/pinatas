@@ -233,6 +233,7 @@ const proy = id => S.projects.find(p=>p.id===id);
 const costoProy = p => p.entries.reduce((a,e)=>a+e.qty*e.cost,0);
 const usado = (p,mid) => p.entries.filter(e=>e.mid===mid).reduce((a,e)=>a+e.qty,0);
 /* Materiales de una piñata: los que eligió (y siempre los que ya tienen registros). Sin elección = todos (piñatas anteriores). */
+const sinAcentos = t => String(t==null?"":t).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const materialesDe = p => S.materials.filter(m => !Array.isArray(p.mats) || p.mats.includes(m.id) || usado(p,m.id)>0);
 
 /* Inventario: "full" es el nivel de referencia (lo más que has tenido); "min" es el aviso opcional */
@@ -651,12 +652,14 @@ function formElegir(p){
   const orden = [...S.materials].sort((a,b)=>a.name.localeCompare(b.name,"es") || (a.brand||"").localeCompare(b.brand||"","es"));
   hoja(`<h2>Materiales de esta piñata</h2>
     <p class="nota" style="font-size:15px;opacity:.85">Marca solo los que vas a usar. Así no te salen las otras marcas o proveedores del mismo material.</p>
+    <input class="campo" id="e-buscar" type="search" placeholder="🔍 Buscar material, marca o proveedor" autocomplete="off" style="margin-top:6px">
     <p class="nota" id="e-dup" style="color:#b0002a;opacity:1"></p>
     <div class="reg" style="margin-top:8px">${orden.map(m=>{
       const ya = usado(p,m.id)>0;
-      return `<label class="fila elige"><input type="checkbox" data-m="${m.id}" ${elegidos.has(m.id)||ya?"checked":""} ${ya?"disabled":""}>
+      return `<label class="fila elige" data-t="${esc(sinAcentos([m.name,m.brand,m.supplier].join(" ")))}"><input type="checkbox" data-m="${m.id}" ${elegidos.has(m.id)||ya?"checked":""} ${ya?"disabled":""}>
         <span class="em">${esc(m.emoji)}</span>
         <div class="tx">${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}<small>${[m.supplier?`🏪 ${esc(m.supplier)}`:"", costoUnit(m)>0?`${dinero(costoUnit(m))} por ${esc(m.unit)}`:"sin precio", ya?"ya tiene registros":""].filter(Boolean).join(" · ")}</small></div></label>`; }).join("")}</div>
+    <p class="nota" id="e-nada" hidden style="text-align:center;margin-top:12px">No hay materiales con esa búsqueda.</p>
     <div class="dos" style="margin-top:18px"><button class="btn sec" id="e-no">Cancelar</button><button class="btn" id="e-ok">Guardar</button></div>`,
   h=>{
     const cajas = [...h.querySelectorAll("input[data-m]")];
@@ -666,7 +669,13 @@ function formElegir(p){
       const rep = Object.values(cuenta).filter(a=>a.length>1).map(a=>`«${a[0]}»`);
       $("#e-dup",h).textContent = rep.length ? `Ojo: elegiste ${rep.join(", ")} más de una vez (otra marca o proveedor).` : "";
     };
-    cajas.forEach(c=>c.onchange=avisoDup); avisoDup();
+    const cuenta = () => { const n=marcados().length; $("#e-ok",h).textContent = n ? `Guardar (${n})` : "Guardar"; };
+    cajas.forEach(c=>c.onchange=()=>{ avisoDup(); cuenta(); }); avisoDup(); cuenta();
+    $("#e-buscar",h).oninput=e=>{
+      const q=sinAcentos(e.target.value).trim().split(/\s+/).filter(Boolean); let visibles=0;
+      h.querySelectorAll("label.elige").forEach(l=>{ const ok=q.every(t=>l.dataset.t.includes(t)); l.style.display=ok?"":"none"; if(ok) visibles++; });
+      $("#e-nada",h).hidden = visibles>0;
+    };
     $("#e-no",h).onclick=cerrarHoja;
     $("#e-ok",h).onclick=()=>{
       p.mats = marcados(); guardar(); cerrarHoja(); render();
