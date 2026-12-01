@@ -142,9 +142,9 @@ h3{font-size:18px;margin:22px 4px 8px;font-weight:900}
 .fmat{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border-radius:20px;padding:10px 10px 10px 14px;box-shadow:var(--sombra)}
 .fmat .princ{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;background:transparent;padding:0}
 .fmat .princ:active{transform:translateY(2px)}
-.fmat .compre{flex:none;width:64px;min-height:56px;border-radius:14px;background:#f1e9ff;font-weight:900;font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.fmat .compre b{font-size:20px;line-height:1}
-.fmat .compre:active{background:var(--amarillo)}
+.fmat .acc{flex:none;display:flex;flex-direction:column;gap:6px}
+.fmat .acc button{width:84px;min-height:38px;border-radius:12px;background:#f1e9ff;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;gap:4px}
+.fmat .acc button:active{background:var(--amarillo)}
 .fmat .barra{background:#eadff9;height:7px;max-width:170px}
 .fmat .barra i{background:var(--verde)}
 .fmat .barra.poco i{background:var(--naranja)}
@@ -370,7 +370,8 @@ function vistaMateriales(){
             <span>${falta?`<span class="etq alerta">Falta el precio</span>`:`${dinero(costoUnit(m))} por ${esc(m.unit)}`}${m.stock!=null?` · hay ${num(m.stock)}`:""}</span>
             ${m.stock!=null?`<div class="barra ${e}"><i style="width:${pctNivel(m)}%"></i></div>${ETIQUETA[e]?`<span class="etq ${e==="agotado"?"alerta":""}" style="margin-top:5px">${ETIQUETA[e]}</span>`:""}`:""}
           </div></button>
-        <button class="compre" data-a="compre" data-id="${m.id}" aria-label="Compré más ${esc(m.name)}"><b>＋</b>Compré</button></div>`;}).join("");
+        <div class="acc"><button data-a="compre" data-id="${m.id}" aria-label="Compré más ${esc(m.name)}">＋ Compré</button>
+          <button data-a="ajustar" data-id="${m.id}" aria-label="Ajustar el inventario de ${esc(m.name)}">✏️ Ajustar</button></div></div>`;}).join("");
     h += `</div>`;
   }
   return h+"</main>";
@@ -551,6 +552,33 @@ async function compartirLista(){
   try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
   try{ await navigator.clipboard.writeText(txt); aviso("Lista copiada"); }catch(e){ aviso("No se pudo compartir la lista"); }
 }
+function formAjuste(m){
+  const tiene = m.stock!=null;
+  hoja(`<h2>✏️ Ajustar inventario</h2>
+    <p class="nota" style="font-size:16px;opacity:.85">${esc(m.emoji)} ${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}<br>${tiene?`La app dice que tienes ${num(m.stock)} ${esc(m.unit)}.`:`Aún no controlas cuánto tienes de este material; con esto empezará.`}</p>
+    <label>¿Cuánto hay realmente? <small>(en ${esc(m.unit)})</small></label><input class="campo" id="a-in" inputmode="decimal" value="${tiene?m.stock:""}" placeholder="Ej. 350">
+    <p class="nota" id="a-res"></p>
+    <label>Motivo <small>(opcional)</small></label><input class="campo" id="a-mot" placeholder="Ej. Conté la caja" autocomplete="off">
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="a-no">Cancelar</button><button class="btn" id="a-ok">Ajustar</button></div>`,
+  h=>{
+    const inp=$("#a-in",h), val=()=>parseFloat(inp.value.replace(",","."));
+    const calc=()=>{ const q=val(); $("#a-res",h).textContent =
+      !(q>=0) ? "" : !tiene ? `Empezarás con ${num(q)} ${m.unit}.`
+      : Math.abs(q-m.stock)<1e-9 ? "Sin cambios." : `Se registrará un ajuste de ${q>m.stock?"+":"−"}${num(Math.abs(q-m.stock))} ${m.unit}.`; };
+    inp.oninput=calc; calc(); setTimeout(()=>{ inp.focus(); inp.select(); },50);
+    $("#a-no",h).onclick=cerrarHoja;
+    $("#a-ok",h).onclick=()=>{
+      const q=val(); if(!(q>=0)){ aviso("Escribe la cantidad real"); return; }
+      const nuevo=+q.toFixed(4), antes=m.stock;
+      if(antes!=null && Math.abs(nuevo-antes)<1e-9){ cerrarHoja(); aviso("Sin cambios"); return; }
+      const motivo=$("#a-mot",h).value.trim();
+      m.stock=nuevo;
+      if(!(m.full>0) || nuevo>m.full) m.full=nuevo;          // la barra toma como "lleno" lo más que has tenido
+      mov(m,"ajuste",antes==null?nuevo:nuevo-antes, motivo || (antes==null?"Inventario inicial":"Ajuste de conteo"));
+      guardar(); cerrarHoja(); render(); aviso(`Inventario ajustado: ${num(nuevo)} ${m.unit}`);
+    };
+  });
+}
 function formCompra(m,despues){
   const tiene = m.stock!=null;
   hoja(`<h2>＋ Compré más</h2>
@@ -654,6 +682,7 @@ document.addEventListener("click",ev=>{
     case "nuevo-mat": formMaterial(); break;
     case "editar-mat": formMaterial(mat(id)); break;
     case "compre": formCompra(mat(id)); break;
+    case "ajustar": formAjuste(mat(id)); break;
     case "por-comprar": formPorComprar(); break;
     case "ejemplos":
       EJEMPLOS.forEach(e=>S.materials.push({id:uid(),name:e.name,emoji:e.emoji,unit:e.unit,price:0,pack:e.pack||1,step:e.step||UNIDADES[e.unit].step,stock:null}));
