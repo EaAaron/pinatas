@@ -207,10 +207,11 @@ function cargar(){
   try{ const d = JSON.parse(localStorage.getItem(KEY));
     if(d && d.materials && d.projects){
       // El rollo de papel (🧻) ya no se usa: se cambia por tijeras en lo guardado.
+      d.moves = Array.isArray(d.moves) ? d.moves : [];
       d.materials.forEach(m=>{ if(m.emoji==="🧻") m.emoji="✂️"; });
       d.projects.forEach(p=>p.entries.forEach(e=>{ if(e.emoji==="🧻") e.emoji="✂️"; }));
       return d; } }catch(e){}
-  return {v:1, materials:[], projects:[]};
+  return {v:1, materials:[], projects:[], moves:[]};
 }
 function guardar(){
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -237,6 +238,11 @@ function estado(m){
   return m.stock<=umbral(m) ? "poco" : "ok";
 }
 const ETIQUETA = {poco:"Por agotarse", agotado:"Agotado"};
+/* Historial: d = cambio (+ entra, − sale), q = cuánto quedó después */
+function mov(m,tipo,d,nota){
+  S.moves.push({id:uid(),mid:m.id,tipo,d:+(+d).toFixed(4),q:m.stock,t:Date.now(),n:nota||""});
+  if(S.moves.length>3000) S.moves.splice(0,S.moves.length-3000);
+}
 const pctNivel = m => Math.max(0,Math.min(100,m.stock/lleno(m)*100));
 
 /* ============ Navegación ============ */
@@ -417,8 +423,11 @@ function confirmar(titulo,texto,boton,fn){
 function agregar(p,m,qty,x,y){
   if(!(qty>0) || p.status==="done") return;
   p.entries.push({id:uid(),mid:m.id,name:m.name,unit:m.unit,emoji:m.emoji,brand:m.brand||"",qty:+qty,cost:costoUnit(m),t:Date.now()});
-  const antes = estado(m);
-  if(m.stock!=null) m.stock = Math.max(0, +(m.stock-qty).toFixed(4));
+  const antes = estado(m), stockAntes = m.stock;
+  if(m.stock!=null){
+    m.stock = Math.max(0, +(m.stock-qty).toFixed(4));
+    if(m.stock!==stockAntes) mov(m,"uso",m.stock-stockAntes,p.name);
+  }
   guardar(); refrescarProyecto(m.id);
   if(x!=null) confeti(x,y);
   if(!(costoUnit(m)>0)) aviso(`A «${m.name}» le falta el precio`);
@@ -430,8 +439,8 @@ function quitarUno(p,m){
   const paso = Math.min(m.step, usado(p,m.id));
   if(paso<=0) return;
   const e=[...p.entries].reverse().find(e=>e.mid===m.id && e.qty>0);
-  if(e && e.qty<=paso+1e-9){ p.entries.splice(p.entries.indexOf(e),1); if(m.stock!=null) m.stock=+(m.stock+e.qty).toFixed(4); }
-  else if(e){ e.qty=+(e.qty-paso).toFixed(4); if(m.stock!=null) m.stock=+(m.stock+paso).toFixed(4); }
+  if(e && e.qty<=paso+1e-9){ p.entries.splice(p.entries.indexOf(e),1); if(m.stock!=null){ m.stock=+(m.stock+e.qty).toFixed(4); mov(m,"devuelto",e.qty,p.name); } }
+  else if(e){ e.qty=+(e.qty-paso).toFixed(4); if(m.stock!=null){ m.stock=+(m.stock+paso).toFixed(4); mov(m,"devuelto",paso,p.name); } }
   guardar(); refrescarProyecto(m.id);
 }
 function refrescarProyecto(mid){
@@ -458,6 +467,7 @@ function formMaterial(m){
     <div><label>Tengo <small>(opcional)</small></label><input class="campo" id="f-stock" inputmode="decimal" value="${m.stock==null?"":m.stock}" placeholder="—"></div></div>
     <label>Avisarme cuando queden <small>(opcional)</small></label><input class="campo" id="f-min" inputmode="decimal" value="${m.min>0?m.min:""}" placeholder="Automático">
     <p class="nota">Si lo dejas vacío, avisa cuando quede el 20% de lo que tenías. Solo funciona si anotas cuánto tienes.</p>
+    ${nuevo?"":`<button type="button" class="btn sec ancho chico" id="f-hist" style="margin-top:14px">🕘 Ver historial de movimientos</button>`}
     <div class="dos" style="margin-top:18px">${nuevo?`<button class="btn sec" id="f-no">Cancelar</button>`:`<button class="btn peligro" id="f-del">Eliminar</button>`}<button class="btn" id="f-ok">Guardar</button></div>`,
   h=>{
     const calc=()=>{ const pr=parseFloat($("#f-pre",h).value.replace(",",".")), pk=parseFloat($("#f-pack",h).value.replace(",","."));
@@ -466,7 +476,8 @@ function formMaterial(m){
     $("#f-uni",h).onchange=e=>{ const u=e.target.value; $("#f-u2",h).textContent=u; $("#f-step",h).value=UNIDADES[u].step; calc(); };
     ["#f-pre","#f-pack"].forEach(s=>$(s,h).oninput=calc); calc();
     if($("#f-no",h)) $("#f-no",h).onclick=cerrarHoja;
-    if($("#f-del",h)) $("#f-del",h).onclick=()=>confirmar("¿Eliminar material?","Los proyectos anteriores conservan lo que ya registraron.","Eliminar",()=>{ S.materials=S.materials.filter(x=>x.id!==m.id); guardar(); render(); });
+    if($("#f-hist",h)) $("#f-hist",h).onclick=()=>formHistorial(m);
+    if($("#f-del",h)) $("#f-del",h).onclick=()=>confirmar("¿Eliminar material?","Los proyectos anteriores conservan lo que ya registraron.","Eliminar",()=>{ S.materials=S.materials.filter(x=>x.id!==m.id); S.moves=S.moves.filter(x=>x.mid!==m.id); guardar(); render(); });
     $("#f-ok",h).onclick=()=>{
       const n=$("#f-nom",h).value.trim(); if(!n){ aviso("Ponle un nombre"); return; }
       const f=s=>parseFloat($(s,h).value.replace(",","."));
@@ -476,10 +487,37 @@ function formMaterial(m){
       if(d.stock==null) d.full = null;
       else if(!(m.full>0) || d.stock>m.full) d.full = d.stock;   // referencia para la barra
       else d.full = m.full;
-      if(nuevo) S.materials.push({id:uid(),...d}); else Object.assign(m,d);
+      const stockAntes = nuevo ? null : m.stock;
+      let dest = m;
+      if(nuevo){ dest = {id:uid(),...d}; S.materials.push(dest); } else Object.assign(m,d);
+      if(dest.stock!=null && dest.stock!==stockAntes)
+        mov(dest,"ajuste",stockAntes==null ? dest.stock : dest.stock-stockAntes, stockAntes==null ? "Inventario inicial" : "Ajuste manual");
       guardar(); cerrarHoja(); render();
     };
   });
+}
+const TIPO_MOV = {
+  compra:{em:"🛍️",tx:"Compra"}, uso:{em:"🎉",tx:"Uso"}, devuelto:{em:"↩️",tx:"Se quitó"}, ajuste:{em:"✏️",tx:"Ajuste"}
+};
+function formHistorial(m){
+  const lista = S.moves.filter(x=>x.mid===m.id).reverse();   // se guardan en orden; lo más reciente primero
+  const suma = t => lista.filter(x=>x.tipo===t).reduce((a,x)=>a+x.d,0);
+  const compras = suma("compra"), usos = -(suma("uso")+suma("devuelto"));
+  const filas = lista.slice(0,150).map(x=>{
+    const t = TIPO_MOV[x.tipo]||{em:"•",tx:x.tipo};
+    const titulo = x.tipo==="uso" ? `Uso en «${esc(x.n)}»` : x.tipo==="devuelto" ? `Se quitó de «${esc(x.n)}»` : x.tipo==="ajuste" ? esc(x.n||"Ajuste") : t.tx;
+    return `<div class="fila"><span class="em">${t.em}</span>
+      <div class="tx">${titulo}<small>${hora(x.t)} · quedaron ${num(x.q)} ${esc(m.unit)}</small></div>
+      <span class="m" style="color:${x.d>=0?"#007a63":"#c2002f"}">${x.d>=0?"+":"−"}${num(Math.abs(x.d))}</span></div>`;
+  }).join("");
+  hoja(`<h2>🕘 Historial</h2>
+    <p class="nota" style="font-size:16px;opacity:.85">${esc(m.emoji)} ${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}${m.stock!=null?` — tienes ${num(m.stock)} ${esc(m.unit)}`:""}</p>
+    ${lista.length?`<div class="resumen" style="margin:10px 0"><div class="caja"><div class="t">Compraste</div><div class="v pos">${num(compras)}</div></div>
+      <div class="caja"><div class="t">Has usado</div><div class="v neg">${num(usos)}</div></div></div>
+      <div class="reg">${filas}</div>${lista.length>150?`<p class="nota">Se muestran los 150 más recientes.</p>`:""}`
+    :`<div class="vacio" style="padding:20px;box-shadow:none"><p style="margin:0">Todavía no hay movimientos. Aquí verás tus compras, lo que gastas en cada piñata y los ajustes. Solo se registran los materiales con "Tengo".</p></div>`}
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="h-vol">‹ Volver</button><button class="btn" id="h-ok">Cerrar</button></div>`,
+  h=>{ $("#h-ok",h).onclick=cerrarHoja; $("#h-vol",h).onclick=()=>formMaterial(m); });
 }
 function formCompra(m){
   const tiene = m.stock!=null;
@@ -497,6 +535,7 @@ function formCompra(m){
       const q=val(); if(!(q>0)){ aviso("Escribe una cantidad"); return; }
       m.stock = +((m.stock||0)+q).toFixed(4);
       m.full = m.stock;                     // reabastecer = barra llena
+      mov(m,"compra",q);
       guardar(); cerrarHoja(); render(); aviso(`Ahora tienes ${num(m.stock)} ${m.unit}`);
     };
   });
@@ -560,7 +599,7 @@ function importar(archivo){
     try{
       const d=JSON.parse(r.result);
       if(!d || !Array.isArray(d.materials) || !Array.isArray(d.projects)) throw 0;
-      confirmar("¿Reemplazar todo?",`El archivo trae ${d.projects.length} piñatas y ${d.materials.length} materiales. Lo que hay ahora se perderá.`,"Reemplazar",()=>{ S=d; guardar(); ir({v:"proyectos"}); aviso("Copia recuperada"); });
+      confirmar("¿Reemplazar todo?",`El archivo trae ${d.projects.length} piñatas y ${d.materials.length} materiales. Lo que hay ahora se perderá.`,"Reemplazar",()=>{ d.moves = Array.isArray(d.moves) ? d.moves : []; S=d; guardar(); ir({v:"proyectos"}); aviso("Copia recuperada"); });
     }catch(e){ aviso("Ese archivo no es una copia válida"); }
   };
   r.readAsText(archivo);
@@ -590,7 +629,7 @@ document.addEventListener("click",ev=>{
     case "otra": formCantidad(p,mat(id)); break;
     case "borrar-ent": {
       const i=p.entries.findIndex(e=>e.id===id); if(i<0) break; const e=p.entries[i]; const m=mat(e.mid);
-      if(m && m.stock!=null) m.stock=+(m.stock+e.qty).toFixed(4);
+      if(m && m.stock!=null){ m.stock=+(m.stock+e.qty).toFixed(4); mov(m,"devuelto",e.qty,p.name); }
       p.entries.splice(i,1); guardar(); const y=scrollY; render(); scrollTo(0,y); break; }
     case "terminar": confirmar("¿Terminaste esta piñata?",`Se cierra con ${dinero(costoProy(p))} en materiales. Podrás volver a abrirla.`,"Sí, terminar",()=>{ p.status="done"; p.closed=Date.now(); guardar(); render(); if(!(p.price>0)) setTimeout(()=>formPrecio(p),150); }); break;
     case "reabrir": p.status="open"; p.closed=null; guardar(); render(); break;
