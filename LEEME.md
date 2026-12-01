@@ -4,7 +4,7 @@ App web instalable (PWA) para registrar los materiales de cada piñata y conocer
 Funciona sin internet y guarda los datos en el propio teléfono.
 
 ## Dónde vive cada cosa
-Todo el proyecto está en su propia carpeta dentro de `C:\Users\dell\Proyectos\control-pinatas\`:
+Todo el proyecto está en su propia carpeta, organizada así:
 - `app/`: el código de la app y el repositorio Git (lo que se publica).
 - `entregables/`: zips y archivos listos para entregar.
 - `respaldos/`: copias de respaldo (por ejemplo los `pinatas-AAAA-MM-DD.json` que guarda la app).
