@@ -1,0 +1,16 @@
+# Carpetas de trabajo del proyecto (no se suben a internet)
+entregables/
+respaldos/
+
+# Secretos: nunca deben subirse a Git
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+
+# Copias de respaldo de la app
+pinatas-*.json
