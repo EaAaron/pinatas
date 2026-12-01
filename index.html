@@ -359,6 +359,7 @@ function vistaMateriales(){
       <div class="caja"><div class="t">Por agotarse</div><div class="v ${nPoco?"neg":""}">${nPoco}</div></div>
       <div class="caja"><div class="t">Agotados</div><div class="v ${nAgo?"neg":""}">${nAgo}</div></div></div>`;
     if(!ctrl.length) h += `<p class="nota" style="margin:-4px 4px 12px">Para controlar el inventario, anota cuánto <b>tienes</b> de cada material.</p>`;
+    if(nPoco+nAgo) h += `<button class="btn verde ancho" data-a="por-comprar" style="margin-bottom:12px">🛒 Por comprar (${nPoco+nAgo})</button>`;
     h += `<button class="btn ancho" data-a="nuevo-mat">＋ Nuevo material</button><div class="lista" style="margin-top:14px">`;
     h += S.materials.map((m,i)=>{
       const falta = !(costoUnit(m)>0), e = estado(m);
@@ -519,7 +520,38 @@ function formHistorial(m){
     <div class="dos" style="margin-top:18px"><button class="btn sec" id="h-vol">‹ Volver</button><button class="btn" id="h-ok">Cerrar</button></div>`,
   h=>{ $("#h-ok",h).onclick=cerrarHoja; $("#h-vol",h).onclick=()=>formMaterial(m); });
 }
-function formCompra(m){
+/* Por comprar: lo agotado primero, luego lo que está por agotarse */
+const listaCompras = () => S.materials.filter(m=>{ const e=estado(m); return e==="poco"||e==="agotado"; })
+  .sort((a,b)=>(estado(a)==="agotado"?0:1)-(estado(b)==="agotado"?0:1));
+const faltante = m => Math.max(0, +(lleno(m)-m.stock).toFixed(4));   // lo que falta para volver al nivel de antes
+function formPorComprar(){
+  const l = listaCompras();
+  const total = l.reduce((a,m)=>a+faltante(m)*costoUnit(m),0);
+  hoja(`<h2>🛒 Por comprar</h2>
+    ${l.length?`<p class="nota" style="font-size:15px;opacity:.85">Primero lo agotado. «Para llenar» es lo que falta para volver al nivel que tenías.</p>
+    <div class="reg" style="margin-top:10px">${l.map(m=>{
+      const e=estado(m), f=faltante(m);
+      return `<div class="fila"><span class="em">${esc(m.emoji)}</span>
+        <div class="tx">${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""} <span class="etq ${e==="agotado"?"alerta":""}">${ETIQUETA[e]}</span>
+          <small>Quedan ${num(m.stock)} ${esc(m.unit)}${f>0?` · Para llenar: ${num(f)} ${esc(m.unit)}${costoUnit(m)>0?` (≈ ${dinero(f*costoUnit(m))})`:""}`:""}</small></div>
+        <button class="btn chico" data-comp="${m.id}" aria-label="Compré ${esc(m.name)}">＋ Compré</button></div>`; }).join("")}</div>
+    ${total>0?`<p class="nota" style="margin-top:10px">Costo aproximado de llenar todo: <b>${dinero(total)}</b>, con los precios que tienes anotados.</p>`:""}`
+    :`<div class="vacio" style="padding:20px;box-shadow:none"><div class="gran">🎉</div><p style="margin:8px 0 0">Todo en orden: no hay nada por comprar.</p></div>`}
+    <div class="dos" style="margin-top:18px"><button class="btn sec" id="pc-ok">Cerrar</button>${l.length?`<button class="btn" id="pc-share">Compartir lista</button>`:`<span></span>`}</div>`,
+  h=>{
+    $("#pc-ok",h).onclick=cerrarHoja;
+    if($("#pc-share",h)) $("#pc-share",h).onclick=compartirLista;
+    h.querySelectorAll("[data-comp]").forEach(b=>b.onclick=()=>formCompra(mat(b.dataset.comp),formPorComprar));
+  });
+}
+async function compartirLista(){
+  const l = listaCompras(); if(!l.length) return;
+  const txt = "🛒 Por comprar para las piñatas\n" + l.map(m=>{
+    const f=faltante(m); return `• ${m.name}${m.brand?` (${m.brand})`:""}${f>0?` — ${num(f)} ${m.unit}`:""}`; }).join("\n");
+  try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  try{ await navigator.clipboard.writeText(txt); aviso("Lista copiada"); }catch(e){ aviso("No se pudo compartir la lista"); }
+}
+function formCompra(m,despues){
   const tiene = m.stock!=null;
   hoja(`<h2>＋ Compré más</h2>
     <p class="nota" style="font-size:16px;opacity:.85">${esc(m.emoji)} ${esc(m.name)}${m.brand?` · ${esc(m.brand)}`:""}<br>${tiene?`Ahora tienes ${num(m.stock)} ${esc(m.unit)}.`:`Aún no controlas cuánto tienes de este material; con esto empezará.`}</p>
@@ -530,13 +562,14 @@ function formCompra(m){
     const inp=$("#c-in",h), val=()=>parseFloat(inp.value.replace(",","."));
     inp.oninput=()=>{ const q=val(); $("#c-res",h).textContent = q>0 ? `Quedarás con ${num((m.stock||0)+q)} ${m.unit}.` : ""; };
     setTimeout(()=>inp.focus(),50);
-    $("#c-no",h).onclick=cerrarHoja;
+    $("#c-no",h).onclick=despues||cerrarHoja;
     $("#c-ok",h).onclick=()=>{
       const q=val(); if(!(q>0)){ aviso("Escribe una cantidad"); return; }
       m.stock = +((m.stock||0)+q).toFixed(4);
       m.full = m.stock;                     // reabastecer = barra llena
       mov(m,"compra",q);
       guardar(); cerrarHoja(); render(); aviso(`Ahora tienes ${num(m.stock)} ${m.unit}`);
+      if(despues) despues();
     };
   });
 }
@@ -621,6 +654,7 @@ document.addEventListener("click",ev=>{
     case "nuevo-mat": formMaterial(); break;
     case "editar-mat": formMaterial(mat(id)); break;
     case "compre": formCompra(mat(id)); break;
+    case "por-comprar": formPorComprar(); break;
     case "ejemplos":
       EJEMPLOS.forEach(e=>S.materials.push({id:uid(),name:e.name,emoji:e.emoji,unit:e.unit,price:0,pack:e.pack||1,step:e.step||UNIDADES[e.unit].step,stock:null}));
       guardar(); render(); aviso("Ahora ponle precio a cada uno"); break;
