@@ -255,7 +255,7 @@ const pctNivel = m =>Math.max(0,Math.min(100,m.stock/lleno(m)*100));
 
 /* ============ Navegación ============ */
 let ruta = {v:"proyectos"};
-function ir(r){ ruta=r; render(); window.scrollTo(0,0); }
+function ir(r){ if(r.v!=="proyecto"||r.id!==ruta.id) busqProy=""; ruta=r; render(); window.scrollTo(0,0); }
 
 function render(){
   const app = $("#app");
@@ -321,7 +321,8 @@ function vistaProyecto(){
       h += `<div class="vacio"><div class="gran">✂️</div><h2>Elige los materiales</h2><p>Marca solo los que vas a usar en esta piñata, para no ver otras marcas del mismo material.</p>
         ${cerrado?"":`<button class="btn" data-a="elegir-mat">Elegir materiales</button>`}</div>`;
     } else {
-      h += `<div class="rejilla">${vis.map(m=>tile(p,m,S.materials.indexOf(m),cerrado)).join("")}</div>`;
+      if(vis.length>=6) h += `<input class="campo" id="m-buscar" type="search" placeholder="🔍 Buscar material, marca o proveedor" value="${esc(busqProy)}" autocomplete="off" style="margin-bottom:12px">`;
+      h += `<div class="rejilla" id="rej">${rejillaHtml(p,vis,cerrado)}</div>`;
       if(!cerrado) h += `<button class="btn sec ancho chico" data-a="elegir-mat" style="margin-top:12px">＋ Elegir materiales (${vis.length} de ${S.materials.length})</button>`;
     }
   }
@@ -337,6 +338,27 @@ function vistaProyecto(){
   h += `<button class="btn sec ancho" data-a="editar-proy">Editar nombre o cliente</button>
         <button class="btn peligro ancho" data-a="borrar-proy">Eliminar piñata</button></div>`;
   return h+"</main>";
+}
+/* Búsqueda de la pantalla de la piñata: se conserva aunque la pantalla se redibuje al tocar un material. */
+let busqProy = "";
+/* Los más usados: en cuántas OTRAS piñatas se registró cada material. Así el orden no se mueve mientras se va tocando. */
+function frecuentesDe(p,vis){
+  const uso = {};
+  S.projects.forEach(q=>{ if(q===p) return; const vistos=new Set(); (q.entries||[]).forEach(e=>{ const u=uso[e.mid]=uso[e.mid]||{p:0,n:0}; u.n++; if(!vistos.has(e.mid)){ vistos.add(e.mid); u.p++; } }); });
+  return vis.filter(m=>uso[m.id]).sort((a,b)=>uso[b.id].p-uso[a.id].p || uso[b.id].n-uso[a.id].n || S.materials.indexOf(a)-S.materials.indexOf(b)).slice(0,8);
+}
+function rejillaHtml(p,vis,cerrado){
+  const frec = frecuentesDe(p,vis), ids = new Set(frec.map(m=>m.id));
+  const orden = [...frec, ...vis.filter(m=>!ids.has(m.id))];
+  const q = sinAcentos(busqProy).trim().split(/\s+/).filter(Boolean);
+  const t = m => tile(p,m,S.materials.indexOf(m),cerrado);
+  if(q.length){
+    const ok = orden.filter(m=>{ const x=sinAcentos([m.name,m.brand,m.supplier].join(" ")); return q.every(w=>x.includes(w)); });
+    return ok.length ? ok.map(t).join("") : `<p class="nota" style="grid-column:1/-1;text-align:center">No hay materiales con esa búsqueda.</p>`;
+  }
+  const tit = x => `<div class="nota" style="grid-column:1/-1;margin:2px 4px 0;font-weight:700">${x}</div>`;
+  if(!frec.length || frec.length===vis.length) return orden.map(t).join("");
+  return tit("⭐ Los que más usas") + frec.map(t).join("") + tit("Los demás") + orden.slice(frec.length).map(t).join("");
 }
 function tile(p,m,i,cerrado){
   const u = usado(p,m.id);
@@ -793,6 +815,11 @@ document.addEventListener("click",ev=>{
     case "exportar": exportar(); break;
     case "importar": $("#archivo").click(); break;
   }
+});
+document.addEventListener("input",ev=>{
+  if(ev.target.id!=="m-buscar") return;
+  const p=proy(ruta.id); if(!p) return;
+  busqProy=ev.target.value; $("#rej").innerHTML=rejillaHtml(p,materialesDe(p),p.status==="done");
 });
 document.addEventListener("change",ev=>{ if(ev.target.id==="archivo" && ev.target.files[0]){ importar(ev.target.files[0]); ev.target.value=""; } });
 
