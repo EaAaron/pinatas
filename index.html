@@ -154,6 +154,8 @@ h3{font-size:18px;margin:22px 4px 8px;font-weight:900}
 .elige{cursor:pointer;margin:0;font-size:inherit}
 .elige input{width:24px;height:24px;flex:none;accent-color:var(--principal)}
 .caja.btn-caja{display:block;width:100%;text-align:left;margin-bottom:12px}
+.caja.btn-caja2{display:block;text-align:left;font:inherit;color:inherit;border:2px solid var(--tinta);cursor:pointer}
+.caja.btn-caja2 .t:last-child{font-size:12px;margin-top:2px}
 .fmat .bola{width:50px;height:50px;border-radius:16px;background:var(--c);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .fmat .tx{flex:1;min-width:0}
 .fmat .tx b{font-size:17px;display:block;line-height:1.2}
@@ -398,10 +400,9 @@ function vistaMateriales(){
         <div class="t">${ctrl.length} material${ctrl.length>1?"es":""} con inventario${sinPrecio?` · ${sinPrecio} sin precio no suma`:""} · toca para ver el detalle</div></button>`;
     }
     h += `<div class="resumen inv"><div class="caja fuerte"><div class="t">Materiales</div><div class="v">${S.materials.length}</div></div>
-      <div class="caja"><div class="t">Por agotarse</div><div class="v ${nPoco?"neg":""}">${nPoco}</div></div>
+      <button class="caja btn-caja2" data-a="por-comprar" aria-label="Ver la lista de compras"><div class="t">Por agotarse</div><div class="v ${nPoco?"neg":""}">${nPoco}</div><div class="t">🛒 Por comprar</div></button>
       <div class="caja"><div class="t">Agotados</div><div class="v ${nAgo?"neg":""}">${nAgo}</div></div></div>`;
     if(!ctrl.length) h += `<p class="nota" style="margin:-4px 4px 12px">Para controlar el inventario, anota cuánto <b>tienes</b> de cada material.</p>`;
-    if(nPoco+nAgo) h += `<button class="btn verde ancho" data-a="por-comprar" style="margin-bottom:12px">🛒 Por comprar (${nPoco+nAgo})</button>`;
     h += `<button class="btn ancho" data-a="nuevo-mat">＋ Nuevo material</button><div class="lista" style="margin-top:14px">`;
     h += S.materials.map((m,i)=>{
       const falta = !(costoUnit(m)>0), e = estado(m);
